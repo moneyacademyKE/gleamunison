@@ -55,7 +55,13 @@ fn fake_completion() -> Completion {
 // ---- pure policy -----------------------------------------------------------
 
 pub fn admit_refuses_unpinned_model_test() {
-  llm_budget.admit(test_budget(), llm_budget.new_usage(0), Closed, "gpt-4o", 0)
+  llm_budget.admit(
+    test_budget(),
+    llm_budget.Usage(0, 0, 0, 0),
+    Closed,
+    "gpt-4o",
+    0,
+  )
   |> should.equal(Error(ModelNotPinned("gpt-4o")))
 }
 
@@ -80,7 +86,7 @@ pub fn admit_refuses_exhausted_cost_budget_test() {
 pub fn admit_refuses_open_circuit_with_retry_after_test() {
   llm_budget.admit(
     test_budget(),
-    llm_budget.new_usage(0),
+    llm_budget.Usage(0, 0, 0, 0),
     Open(0),
     "gpt-4o-mini",
     100,
@@ -91,7 +97,7 @@ pub fn admit_refuses_open_circuit_with_retry_after_test() {
 pub fn admit_allows_half_open_probe_after_reset_test() {
   llm_budget.admit(
     test_budget(),
-    llm_budget.new_usage(0),
+    llm_budget.Usage(0, 0, 0, 0),
     Open(0),
     "gpt-4o-mini",
     30_001,

@@ -21,14 +21,6 @@ pub fn string_or(key: String, default: String) -> String {
   }
 }
 
-/// Established boolean setting: `1`, `true`, or `yes`, case-insensitive.
-pub fn flag(key: String) -> Bool {
-  case envoy.get(key) {
-    Ok(value) -> truthy(value)
-    Error(_) -> False
-  }
-}
-
 /// The same boolean rule applied to an already-read value.
 pub fn truthy(value: String) -> Bool {
   case string.lowercase(value) {

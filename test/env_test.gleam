@@ -25,19 +25,12 @@ pub fn string_or_treats_absent_and_empty_as_default_test() {
   envoy.unset(test_key)
 }
 
-pub fn flag_accepts_the_established_truthy_values_test() {
-  envoy.unset(test_key)
-  env.flag(test_key) |> should.be_false
-
+pub fn truthy_accepts_the_established_boolean_values_test() {
   list.each(["1", "true", "TRUE", "Yes"], fn(value) {
-    envoy.set(test_key, value)
-    env.flag(test_key) |> should.be_true
+    env.truthy(value) |> should.be_true
   })
 
   list.each(["", "0", "false", "no", "maybe"], fn(value) {
-    envoy.set(test_key, value)
-    env.flag(test_key) |> should.be_false
+    env.truthy(value) |> should.be_false
   })
-
-  envoy.unset(test_key)
 }

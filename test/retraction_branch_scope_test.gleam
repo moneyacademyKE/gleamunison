@@ -41,7 +41,10 @@ fn index_text(name: String, ref) -> String {
 /// The lines the CLI would have read from `index_file`'s bytes, parsed by the
 /// same owner the command uses — so this test cannot drift from the format.
 fn index_lines(name: String, ref) -> List(publication_index.Line) {
-  publication_index.parse(index_text(name, ref))
+  let path = "/tmp/retraction-scope-lines-" <> int.to_string(unique_integer())
+  let assert Ok(_) = simplifile.write(index_text(name, ref), to: path)
+  let assert Ok(lines) = publication_index.read(path)
+  lines
 }
 
 fn index_file(name: String, ref) -> String {

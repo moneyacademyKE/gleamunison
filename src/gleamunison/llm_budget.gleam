@@ -51,7 +51,7 @@ pub type Refusal {
   ModelNotPinned(model: String)
 }
 
-pub fn new_usage(now: Int) -> Usage {
+fn new_usage(now: Int) -> Usage {
   Usage(tokens: 0, cost_micro_usd: 0, in_flight: 0, window_started_at: now)
 }
 

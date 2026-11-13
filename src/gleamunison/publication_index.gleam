@@ -41,8 +41,8 @@ pub type Failure {
 }
 
 /// Parse index text into lines, dropping the blanks the trailing newline and any
-/// empty line produce.
-pub fn parse(content: String) -> List(Line) {
+/// empty line produce. Internal to `read`: the public boundary is the file.
+fn parse(content: String) -> List(Line) {
   content
   |> string.split("\n")
   |> list.filter_map(fn(line) {
@@ -141,7 +141,8 @@ pub fn upsert(
 /// Write `lines` to the index atomically: content goes to `<path>.tmp` first and
 /// is renamed into place, so a crash mid-write leaves the previous index intact.
 /// A failed replace removes the temp file rather than leaving litter in a store.
-pub fn replace(path: String, lines: List(Line)) -> Result(Nil, Failure) {
+/// Internal to `rewrite` and `upsert`: the public boundary is the operation.
+fn replace(path: String, lines: List(Line)) -> Result(Nil, Failure) {
   let temp = path <> ".tmp"
   case simplifile.write(temp, render(lines)) {
     Error(error) -> Error(Failure(Write, simplifile.describe_error(error)))

@@ -104,8 +104,8 @@ pub fn refused_retraction_preserves_index_namespace_and_bytes_test() {
   let assert Ok(_) = namespace.commit(adapter, "main", ns)
   let path = "/tmp/retraction-safety-" <> int.to_string(unique_integer())
   let index = "kept " <> ref_hex(ref) <> "\n"
-  let lines = publication_index.parse(index)
   let assert Ok(_) = simplifile.write(index, to: path)
+  let assert Ok(lines) = publication_index.read(path)
   let assert Ok(before) = adapter.list_refs()
   let broken =
     storage.StorageAdapter(

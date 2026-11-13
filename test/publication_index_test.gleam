@@ -20,10 +20,11 @@ fn temp_path(label: String) -> String {
 
 pub fn the_index_bytes_round_trip_test() {
   let text = "alpha abc123\nbeta def456\n"
-  text
-  |> publication_index.parse
-  |> publication_index.render
-  |> should.equal(text)
+  let path = temp_path("round-trip")
+  let assert Ok(_) = simplifile.write(text, to: path)
+  let assert Ok(lines) = publication_index.read(path)
+  publication_index.render(lines) |> should.equal(text)
+  let assert Ok(_) = simplifile.delete(path)
 }
 
 /// An index with nothing in it is one newline byte, which is what publish,
@@ -57,7 +58,7 @@ pub fn a_failed_write_leaves_the_prior_index_intact_test() {
   let assert Ok(_) = simplifile.write(before, to: path)
   // Parking a directory where the temp file would go fails the write itself.
   let assert Ok(_) = simplifile.create_directory_all(path <> ".tmp")
-  let result = publication_index.replace(path, [Entry("beta", "def456")])
+  let result = publication_index.upsert(path, [], [Entry("beta", "def456")])
   let assert Error(failure) = result
   failure.stage |> should.equal(Write)
   simplifile.read(path) |> should.equal(Ok(before))
@@ -72,7 +73,7 @@ pub fn a_failed_write_leaves_the_prior_index_intact_test() {
 pub fn a_failed_replace_cleans_up_its_temp_file_test() {
   let path = temp_path("failed-replace")
   let assert Ok(_) = simplifile.create_directory_all(path)
-  let result = publication_index.replace(path, [Entry("alpha", "abc123")])
+  let result = publication_index.upsert(path, [], [Entry("alpha", "abc123")])
   let assert Error(failure) = result
   failure.stage |> should.equal(Replace)
   simplifile.is_file(path <> ".tmp") |> should.equal(Ok(False))
@@ -111,9 +112,12 @@ pub fn upsert_replaces_a_republished_name_and_keeps_the_rest_test() {
 }
 
 pub fn hash_of_finds_only_the_published_name_test() {
-  let lines = publication_index.parse("alpha abc123\nbeta def456\n")
+  let path = temp_path("hash-of")
+  let assert Ok(_) = simplifile.write("alpha abc123\nbeta def456\n", to: path)
+  let assert Ok(lines) = publication_index.read(path)
   publication_index.hash_of(lines, "beta") |> should.equal(Some("def456"))
   publication_index.hash_of(lines, "gamma") |> should.equal(None)
+  let assert Ok(_) = simplifile.delete(path)
 }
 
 /// unpublish and purge have always reported these three phrases, and publish
