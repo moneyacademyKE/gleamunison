@@ -22,6 +22,20 @@ pub const refused = 1
 
 pub const unresolvable = 2
 
+/// The constructor for a could-not-resolve failure: the request named
+/// something absent. Owning the pairing here is what keeps an exit-code
+/// renumber or a boundary change (logging, telemetry) a one-site edit
+/// instead of a 16-site hunt.
+pub fn unresolvable_error(message: String) -> #(Int, String) {
+  #(unresolvable, message)
+}
+
+/// The constructor twin for refusals: the command understood the request
+/// and declined it. Same ownership argument as `unresolvable_error`.
+pub fn refused_error(message: String) -> #(Int, String) {
+  #(refused, message)
+}
+
 pub fn finish(result: Result(Nil, String)) -> Nil {
   case result {
     Ok(Nil) -> Nil

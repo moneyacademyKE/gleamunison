@@ -26,7 +26,7 @@ fn run(args: List(String)) -> Result(String, #(Int, String)) {
   use #(which, count) <- result.try(parse_args(args, "content", default_tail))
   use context <- result.try(
     cli_lifecycle.resolve_context(None)
-    |> result.map_error(fn(message) { #(cli_result.unresolvable, message) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   let dir = cli_lifecycle.root_dir(context)
   case which {
@@ -44,7 +44,7 @@ fn run(args: List(String)) -> Result(String, #(Int, String)) {
 fn render_content(dir: String, count: Int) -> Result(String, #(Int, String)) {
   use entries <- result.try(
     store_log.content_tail(dir, count)
-    |> result.map_error(fn(reason) { #(cli_result.unresolvable, reason) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   case entries {
     [] -> Ok("log: no content entries")
@@ -66,7 +66,7 @@ fn render_content(dir: String, count: Int) -> Result(String, #(Int, String)) {
 fn render_exec(dir: String, count: Int) -> Result(String, #(Int, String)) {
   use entries <- result.try(
     store_log.exec_tail(dir, count)
-    |> result.map_error(fn(reason) { #(cli_result.unresolvable, reason) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   case entries {
     [] -> Ok("log: no execution entries")
@@ -97,7 +97,7 @@ fn render_exec(dir: String, count: Int) -> Result(String, #(Int, String)) {
 fn render_all(dir: String, count: Int) -> Result(String, #(Int, String)) {
   use entries <- result.try(
     store_log.merged_tail(dir, count)
-    |> result.map_error(fn(reason) { #(cli_result.unresolvable, reason) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   case entries {
     [] -> Ok("log: nothing recorded yet")

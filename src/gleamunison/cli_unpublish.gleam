@@ -38,26 +38,24 @@ fn run(args: List(String)) -> Result(String, #(Int, String)) {
   ))
   use context <- result.try(
     cli_lifecycle.resolve_context(store_override)
-    |> result.map_error(fn(message) { #(cli_result.unresolvable, message) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   let store_path = cli_lifecycle.store_path(context)
   let manifest_path = cli_lifecycle.manifest_path(context)
   use lines <- result.try(read_manifest(manifest_path))
-  use report <- result.try(
-    cli_store.with_dets_mapped(
-      store_path,
-      fn(adapter) {
-        use #(hash, ref) <- result.try(resolve_target(
-          adapter,
-          lines,
-          name,
-          branch,
-        ))
-        retract(adapter, manifest_path, name, hash, ref, branch, lines)
-      },
-      fn(message) { #(cli_result.unresolvable, message) },
-    ),
-  )
+  use report <- result.try(cli_store.with_dets_mapped(
+    store_path,
+    fn(adapter) {
+      use #(hash, ref) <- result.try(resolve_target(
+        adapter,
+        lines,
+        name,
+        branch,
+      ))
+      retract(adapter, manifest_path, name, hash, ref, branch, lines)
+    },
+    cli_result.unresolvable_error,
+  ))
   Ok(report)
 }
 
@@ -78,7 +76,7 @@ pub fn resolve_target(
     Ok(hash) ->
       identity.parse_ref_hex(hash)
       |> result.map(fn(ref) { #(hash, ref) })
-      |> result.map_error(fn(message) { #(cli_result.unresolvable, message) })
+      |> result.map_error(cli_result.unresolvable_error)
     Error(_) ->
       case namespace.load_current(adapter, branch) {
         Ok(ns) ->

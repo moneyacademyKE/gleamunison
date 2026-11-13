@@ -28,7 +28,7 @@ pub fn command(args: List(String)) -> Result(Nil, #(Int, String)) {
     ["install", ..rest] -> install(rest)
     ["publish", ..rest] ->
       publish_outcome(rest)
-      |> result.map_error(fn(message) { #(cli_result.refused, message) })
+      |> result.map_error(cli_result.refused_error)
     _ ->
       Error(#(
         cli_result.refused,
@@ -114,13 +114,13 @@ fn install(args: List(String)) -> Result(Nil, #(Int, String)) {
   ))
   use context <- result.try(
     cli_lifecycle.resolve_context(store_override)
-    |> result.map_error(fn(message) { #(cli_result.refused, message) }),
+    |> result.map_error(cli_result.refused_error),
   )
   let store_path = cli_lifecycle.store_path(context)
   use _ <- result.try(
     manifest.ref_from_hex(hash_hex)
     |> result.map(fn(_) { Nil })
-    |> result.map_error(fn(message) { #(cli_result.unresolvable, message) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   use output <- result.try(cli_store.with_dets_mapped(
     store_path,
@@ -129,9 +129,7 @@ fn install(args: List(String)) -> Result(Nil, #(Int, String)) {
         None -> Ok(Nil)
         Some(p) ->
           pull_first(p, adapter, hash_hex)
-          |> result.map_error(fn(message) {
-            #(cli_result.unresolvable, message)
-          })
+          |> result.map_error(cli_result.unresolvable_error)
       })
       // Every manifest the install will read must already be in the store.
       // Walking the graph first is what makes a missing manifest
@@ -141,7 +139,7 @@ fn install(args: List(String)) -> Result(Nil, #(Int, String)) {
         pkg.manifest_closure(adapter, hash_hex)
         |> result.map(fn(_) { Nil })
         |> result.map_error(fn(reason) {
-          #(cli_result.unresolvable, "pkg: " <> reason)
+          cli_result.unresolvable_error("pkg: " <> reason)
         }),
       )
       pkg.install_from_store_production(adapter, hash_hex, branch)
@@ -151,9 +149,9 @@ fn install(args: List(String)) -> Result(Nil, #(Int, String)) {
         <> " onto branch "
         <> branch
       })
-      |> result.map_error(fn(reason) { #(cli_result.refused, reason) })
+      |> result.map_error(cli_result.refused_error)
     },
-    fn(message) { #(cli_result.refused, message) },
+    cli_result.refused_error,
   ))
   cli_result.success_coded(output)
 }
