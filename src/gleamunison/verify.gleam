@@ -191,7 +191,13 @@ pub fn load_defs_file_scoped(
   Ok(#(c, defs, names))
 }
 
-fn defined_names(terms: List(SurfaceTerm), acc: List(String)) -> List(String) {
+/// The define-name collector for a terms list — the twin of `fold_defines`
+/// (same traversal, names only). Shared by the file loader and the source
+/// admission path so the two cannot drift on what counts as a define.
+pub fn defined_names(
+  terms: List(SurfaceTerm),
+  acc: List(String),
+) -> List(String) {
   case terms {
     [] -> list.reverse(acc)
     [term, ..rest] ->
