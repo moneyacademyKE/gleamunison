@@ -25,7 +25,7 @@ import gleamunison/transcript.{
 }
 
 @external(erlang, "gleamunison_transcript", "b64_to_term")
-fn b64_to_term(b64: String) -> Dynamic
+fn b64_to_term(b64: String) -> Result(Dynamic, Nil)
 
 /// Parse a tape file. Entry fields decode as strings; a malformed payload
 /// is an Error, never a partial tape. When every entry carries v2 base64
@@ -40,17 +40,18 @@ pub fn from_json(text: String) -> Result(Tape, String) {
     False -> Ok(from_entries(entries))
     True -> {
       let raw =
-        list.map(list.zip(entries, blobs), fn(pair) {
+        list.try_map(list.zip(entries, blobs), fn(pair) {
           let assert option.Some(#(args_b64, result_b64)) = pair.1
-          #(
-            pair.0.ability,
-            pair.0.op,
-            b64_to_term(args_b64),
-            b64_to_term(result_b64),
-            pair.0.seq,
-          )
+          case b64_to_term(args_b64), b64_to_term(result_b64) {
+            Ok(args), Ok(result) ->
+              Ok(#(pair.0.ability, pair.0.op, args, result, pair.0.seq))
+            _, _ -> Error(Nil)
+          }
         })
-      Ok(from_entries_and_raw(entries, to_dynamic(raw)))
+      case raw {
+        Ok(raw) -> Ok(from_entries_and_raw(entries, to_dynamic(raw)))
+        Error(_) -> Error("transcript.from_json: corrupt base64 payload")
+      }
     }
   }
 }

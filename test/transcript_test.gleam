@@ -172,3 +172,24 @@ pub fn from_json_still_reads_legacy_raw_control_characters_test() {
   let assert [entry] = transcript.tape_entries(tape)
   entry.args_repr |> should.equal("a\tb")
 }
+
+pub fn from_json_rejects_corrupt_base64_blob_test() {
+  // A structurally-valid v2 tape with a garbage blob is a decoding
+  // failure, not a crash: from_json's contract is Error, never a partial
+  // tape and never a raw badarg out of base64:decode.
+  let corrupt =
+    "[{\"ability\":\"m_abcd1234\",\"op\":0,\"args\":\"a\",\"result\":\"y\","
+    <> "\"seq\":0,\"args_b64\":\"!!not-base64!!\",\"result_b64\":\"AAAA\"}]"
+  let assert Error(err) = transcript_json.from_json(corrupt)
+  err |> should.equal("transcript.from_json: corrupt base64 payload")
+}
+
+pub fn from_json_rejects_corrupt_term_blob_test() {
+  // The second half of the same contract: valid base64 that is not a
+  // term_to_binary payload also decodes to Error, not a badarg crash.
+  let corrupt =
+    "[{\"ability\":\"m_abcd1234\",\"op\":0,\"args\":\"a\",\"result\":\"y\","
+    <> "\"seq\":0,\"args_b64\":\"AAAAAAAA\",\"result_b64\":\"AAAA\"}]"
+  let assert Error(err) = transcript_json.from_json(corrupt)
+  err |> should.equal("transcript.from_json: corrupt base64 payload")
+}
