@@ -22,7 +22,8 @@ pub fn post_with_headers_delivers_auth_and_json_content_type_test() {
   let assert Ok(port) = start_echo_server()
   let url = "http://127.0.0.1:" <> int.to_string(port) <> "/v1/chat/completions"
   let assert Ok(resp) =
-    http_client.post_with_headers(
+    http_client.request(
+      "POST",
       url,
       [
         #("authorization", "Bearer test-key-123"),

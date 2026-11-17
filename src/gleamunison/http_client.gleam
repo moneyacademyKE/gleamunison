@@ -100,11 +100,3 @@ pub fn request_with_options(
     Error(e) -> Error(HttpError(unpack(e)))
   }
 }
-
-pub fn post_with_headers(
-  url: String,
-  headers: List(#(String, String)),
-  body: BitArray,
-) -> Result(HttpResponse, HttpError) {
-  request("POST", url, headers, body)
-}
