@@ -122,6 +122,13 @@ fn serialize(e: Evidence) -> BitArray {
   ))
 }
 
+/// The subject an evidence chunk attests to. A transfer asked for subjects,
+/// so the response is checked against this field, not against its own keys.
+pub fn subject(bytes: BitArray) -> Result(String, Nil) {
+  use record <- result.try(parse(bytes))
+  Ok(record.subject)
+}
+
 fn parse(bytes: BitArray) -> Result(Evidence, Nil) {
   use text <- result.try(
     bit_array.to_string(bytes) |> result.replace_error(Nil),

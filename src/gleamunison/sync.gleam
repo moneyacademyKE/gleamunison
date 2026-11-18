@@ -4,6 +4,7 @@ import gleam/result
 import gleam/set
 import gleam/string
 import gleamunison/codebase.{type Codebase}
+import gleamunison/evidence
 import gleamunison/identity.{type DefinitionRef, Ref, hash_to_debug_string}
 import gleamunison/sync_types.{
   type PeerId, type SyncError, ConnectionFailed, HashConflict, PeerId,
@@ -125,19 +126,53 @@ pub fn fetch_evidence(
   let PeerId(name) = peer
   case sync_request_evidence(name, subjects) {
     Error(msg) -> Error(TransferFailed(peer, msg))
-    Ok(blobs) -> {
-      let requested = list.map(blobs, fn(pair) { pair.0 })
-      use Nil <- result.try(validate_chunk_set(requested, blobs))
-      list.try_fold(blobs, codebase, fn(cb, pair) {
-        let #(hash_hex, bytes) = pair
-        use ref <- result.try(
-          identity.parse_ref_hex(hash_hex)
-          |> result.map_error(fn(msg) { TransferFailed(peer, msg) }),
-        )
-        accept_chunk(peer, cb, ref, bytes)
-      })
-    }
+    Ok(blobs) -> admit_requested_evidence(peer, codebase, subjects, blobs)
   }
+}
+
+/// Peer-free core of fetch_evidence. The wire supplies blobs; this is where
+/// an unsolicited subject is refused before any chunk is stored.
+pub fn admit_requested_evidence(
+  peer: PeerId,
+  codebase: Codebase,
+  subjects: List(String),
+  blobs: List(#(String, BitArray)),
+) -> Result(Codebase, SyncError) {
+  use Nil <- result.try(validate_evidence_subjects(peer, subjects, blobs))
+  list.try_fold(blobs, codebase, fn(cb, pair) {
+    let #(hash_hex, bytes) = pair
+    use ref <- result.try(
+      identity.parse_ref_hex(hash_hex)
+      |> result.map_error(fn(msg) { TransferFailed(peer, msg) }),
+    )
+    accept_chunk(peer, cb, ref, bytes)
+  })
+}
+
+/// Evidence was requested by subject. A chunk whose subject was not asked
+/// for is unsolicited, even when its own content hash is honest.
+fn validate_evidence_subjects(
+  peer: PeerId,
+  subjects: List(String),
+  blobs: List(#(String, BitArray)),
+) -> Result(Nil, SyncError) {
+  let requested = set.from_list(subjects)
+  list.try_each(blobs, fn(pair) {
+    let #(_, bytes) = pair
+    case evidence.subject(bytes) {
+      Ok(subject) ->
+        case set.contains(requested, subject) {
+          True -> Ok(Nil)
+          False ->
+            Error(TransferFailed(
+              peer,
+              "unsolicited evidence subject: " <> subject,
+            ))
+        }
+      Error(_) ->
+        Error(TransferFailed(peer, "evidence chunk is not an evidence record"))
+    }
+  })
 }
 
 /// Every received chunk must answer a ref we actually asked for. A peer

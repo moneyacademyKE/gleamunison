@@ -1,6 +1,7 @@
 import gleam/bit_array
 import gleam/option.{Some}
 import gleamunison/codebase
+import gleamunison/evidence
 import gleamunison/identity.{Ref}
 import gleamunison/sync
 import gleamunison/sync_types.{type PeerId, HashConflict, PeerId, TransferFailed}
@@ -52,6 +53,37 @@ pub fn validate_chunk_set_rejects_unsolicited_chunks_test() {
       #("bbbb", <<>>),
     ])
   let assert Error(_) = sync.validate_chunk_set(requested, [#("cccc", <<>>)])
+}
+
+/// Evidence is requested by subject. An honest extra chunk still fails, and
+/// nothing from that refusal is stored.
+pub fn fetch_evidence_rejects_unsolicited_subject_test() {
+  let cb = codebase.empty()
+  let asked = evidence_blob("subject-asked")
+  let extra = evidence_blob("subject-extra")
+  let assert Ok(admitted) =
+    sync.admit_requested_evidence(test_peer(), cb, ["subject-asked"], [asked])
+  let assert Ok(asked_ref) = identity.parse_ref_hex(asked.0)
+  codebase.get_adapter(admitted).lookup(asked_ref)
+  |> should.be_ok
+  |> should.equal(Some(asked.1))
+
+  let before = codebase.get_adapter(cb).list_refs()
+  let assert Error(TransferFailed(_, message)) =
+    sync.admit_requested_evidence(test_peer(), cb, ["subject-asked"], [
+      asked,
+      extra,
+    ])
+  message |> should.equal("unsolicited evidence subject: subject-extra")
+  codebase.get_adapter(cb).list_refs() |> should.equal(before)
+}
+
+fn evidence_blob(subject: String) -> #(String, BitArray) {
+  let adapter = codebase.get_adapter(codebase.empty())
+  let assert Ok(#(ref, hex)) =
+    evidence.attach(adapter, subject, evidence.Test, "pass", "peer-free", 1)
+  let assert Ok(Some(bytes)) = adapter.lookup(ref)
+  #(hex, bytes)
 }
 
 /// The admission guarantee the "sync bypasses the gate" worry is about: a
