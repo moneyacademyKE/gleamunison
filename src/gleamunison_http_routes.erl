@@ -148,13 +148,16 @@ handle_define_admitted(Socket, Rest) ->
     end.
 
 handle_browse_route(Socket) ->
-    %% MCP and HTTP return the same definition metadata and origin.
-    Catalog = case gleamunison_web_session:definition_catalog() of
-        {ok, CatalogJson} -> CatalogJson;
-        _ -> <<"[]">>
-    end,
-    Json = <<"{\"defs\":", Catalog/binary, "}">>,
-    gleamunison_http_util:send_json(Socket, 200, Json).
+    %% MCP and HTTP return the same definition metadata and origin. A session
+    %% failure is not an empty catalog: returning [] would tell the caller the
+    %% store is empty when the read actually failed.
+    case gleamunison_web_session:definition_catalog() of
+        {ok, CatalogJson} ->
+            Json = <<"{\"defs\":", CatalogJson/binary, "}">>,
+            gleamunison_http_util:send_json(Socket, 200, Json);
+        {error, Reason} ->
+            gleamunison_http_util:send_error(Socket, 503, Reason)
+    end.
 
 serve_static(Socket, <<"/">>) ->
     gleamunison_http_util:send_response(Socket, 200, gleamunison_http_util:index_html());
@@ -253,20 +256,23 @@ pid_to_binary(Pid) ->
 handle_sync_status_route(Socket) ->
     LoadedMods = length([M || {M, _} <- code:all_loaded(), lists:prefix("m_", atom_to_list(M))]),
     BeamCount = length([F || {_M, F} <- code:all_loaded(), filename:extension(F) =:= ".beam"]),
-    Keys = case gleamunison_web_session:definitions() of
-        {ok, Names} -> Names;
-        _ -> []
-    end,
-    %% The sync port is the one fact a peer needs to dial this node, so it is
-    %% reported where an operator looks. null means no listener, not port 0.
-    SyncPort = case whereis(gleamunison_tcp_sync) of
-        undefined -> <<"null">>;
-        _ -> integer_to_binary(gleamunison_tcp_sync:get_port())
-    end,
-    Json = iolist_to_binary(io_lib:format(
-        "{\"genesis_count\":~p,\"notebook_defs\":~p,\"loaded_modules\":~p,\"beams_loaded\":~p,\"sync_port\":~s}",
-        [length(gleamunison@bootstraps:get_init_defs_data()), length(Keys), LoadedMods, BeamCount, SyncPort])),
-    gleamunison_http_util:send_json(Socket, 200, Json).
+    %% A failed definitions read is not notebook_defs = 0. Report the route as
+    %% unavailable rather than serving a healthy-looking empty catalog.
+    case gleamunison_web_session:definitions() of
+        {ok, Names} ->
+            %% The sync port is the one fact a peer needs to dial this node, so
+            %% it is reported where an operator looks. null means no listener.
+            SyncPort = case whereis(gleamunison_tcp_sync) of
+                undefined -> <<"null">>;
+                _ -> integer_to_binary(gleamunison_tcp_sync:get_port())
+            end,
+            Json = iolist_to_binary(io_lib:format(
+                "{\"genesis_count\":~p,\"notebook_defs\":~p,\"loaded_modules\":~p,\"beams_loaded\":~p,\"sync_port\":~s}",
+                [length(gleamunison@bootstraps:get_init_defs_data()), length(Names), LoadedMods, BeamCount, SyncPort])),
+            gleamunison_http_util:send_json(Socket, 200, Json);
+        {error, Reason} ->
+            gleamunison_http_util:send_error(Socket, 503, Reason)
+    end.
 
 handle_logs_route(Socket) ->
     Entries = gleamunison_log:recent(50),

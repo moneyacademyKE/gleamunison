@@ -14,6 +14,9 @@ fn http_fixture(mode: Int, path: String) -> Result(#(Int, String), String)
 @external(erlang, "gleamunison_health_test", "invalid_store_refusal_fixture")
 fn invalid_store_refusal_fixture() -> Bool
 
+@external(erlang, "gleamunison_health_test", "session_failure_fixture")
+fn session_failure_fixture() -> Bool
+
 fn parse_json(body: String, decoder: decode.Decoder(a)) -> Result(a, Nil) {
   use value <- result.try(
     json.decode(bit_array.from_string(body)) |> result.replace_error(Nil),
@@ -118,4 +121,8 @@ pub fn liveness_is_independent_of_readiness_test() {
 
 pub fn unopenable_dets_refuses_startup_test() {
   invalid_store_refusal_fixture() |> should.be_true
+}
+
+pub fn stopped_session_is_not_an_empty_catalog_test() {
+  session_failure_fixture() |> should.be_true
 }

@@ -1,5 +1,5 @@
 -module(gleamunison_health_test).
--export([readiness_fixture/1, http_fixture/2, invalid_store_refusal_fixture/0]).
+-export([readiness_fixture/1, http_fixture/2, invalid_store_refusal_fixture/0, session_failure_fixture/0]).
 
 readiness_fixture(Mode) ->
     with_mode(Mode, fun() -> gleamunison_readiness:ready() end).
@@ -184,3 +184,42 @@ invalid_store_refusal_fixture() ->
         {ok, nil} = gleamunison_storage:dets_delete_file(Path)
     end,
     true.
+
+%% A stopped session must not masquerade as an empty successful catalog.
+session_failure_fixture() ->
+    Path = gleamunison_cas_test:scratch_path(),
+    {ok, _} = gleamunison_storage:dets_new(Path),
+    Port = free_port(),
+    {Pid, Monitor} = spawn_monitor(fun() -> gleamunison_http:start_server(Port) end),
+    try
+        ok = wait_for_listening(Port, 200),
+        ok = gleamunison_runtime_sup:stop_web_session(),
+        {ok, {BrowseStatus, BrowseBody}} = http_get_local(Port, <<"/browse">>),
+        true = BrowseStatus =:= 503,
+        true = binary:match(BrowseBody, <<"session not running">>) =/= nomatch,
+        {ok, {SyncStatus, SyncBody}} = http_get_local(Port, <<"/api/sync-status">>),
+        true = SyncStatus =:= 503,
+        true = binary:match(SyncBody, <<"session not running">>) =/= nomatch,
+        case gleamunison_runtime_sup:start_web_session([]) of
+            {ok, _} -> ok;
+            {error, {already_started, _}} -> ok
+        end,
+        {ok, {EmptyStatus, EmptyBody}} = http_get_local(Port, <<"/browse">>),
+        true = EmptyStatus =:= 200,
+        true = binary:match(EmptyBody, <<"\"defs\":[">>) =/= nomatch,
+        true = binary:match(EmptyBody, <<"\"origin\":\"bootstrap\"">>) =/= nomatch,
+        true
+    after
+        ok = gleamunison_http:stop_server(),
+        receive {'DOWN', Monitor, process, Pid, _} -> ok after 1000 -> ok end,
+        {ok, nil} = gleamunison_storage:dets_delete_file(Path)
+    end.
+
+http_get_local(Port, Path) ->
+    {ok, _} = application:ensure_all_started(inets),
+    Url = "http://127.0.0.1:" ++ integer_to_list(Port) ++ binary_to_list(Path),
+    case httpc:request(get, {Url, []}, [{timeout, 2000}, {connect_timeout, 1000}],
+                       [{body_format, binary}]) of
+        {ok, {{_, Status, _}, _Headers, Body}} -> {ok, {Status, Body}};
+        {error, Reason} -> {error, iolist_to_binary(io_lib:format("~p", [Reason]))}
+    end.
