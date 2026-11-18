@@ -1,5 +1,5 @@
 -module(gleamunison_health_test).
--export([readiness_fixture/1, http_fixture/2]).
+-export([readiness_fixture/1, http_fixture/2, invalid_store_refusal_fixture/0]).
 
 readiness_fixture(Mode) ->
     with_mode(Mode, fun() -> gleamunison_readiness:ready() end).
@@ -150,3 +150,37 @@ registered_port() ->
             end;
         undefined -> undefined
     end.
+
+%% An unopenable configured DETS path must refuse startup instead of silently
+%% substituting volatile ETS and reporting storage_ready.
+invalid_store_refusal_fixture() ->
+    Old = persistent_term:get({gleamunison, active_storage}, undefined),
+    OldDir = os:getenv("GLEAMUNISON_STORE_DIR"),
+    Path = gleamunison_cas_test:scratch_path(),
+    ok = file:write_file(Path, <<"not a directory">>),
+    true = os:putenv("GLEAMUNISON_STORE_DIR", binary_to_list(Path)),
+    persistent_term:erase({gleamunison, active_storage}),
+    Port = free_port(),
+    try
+        case gleamunison_http:start_server(Port) of
+            {error, _} -> ok;
+            Other -> error({unexpected_start_result, Other})
+        end,
+        case gen_tcp:connect({127, 0, 0, 1}, Port, [], 100) of
+            {error, _} -> ok;
+            {ok, Socket} ->
+                ok = gen_tcp:close(Socket),
+                error(unexpected_listener)
+        end
+    after
+        case Old of
+            undefined -> persistent_term:erase({gleamunison, active_storage});
+            _ -> persistent_term:put({gleamunison, active_storage}, Old)
+        end,
+        case OldDir of
+            false -> os:unsetenv("GLEAMUNISON_STORE_DIR");
+            _ -> os:putenv("GLEAMUNISON_STORE_DIR", OldDir)
+        end,
+        {ok, nil} = gleamunison_storage:dets_delete_file(Path)
+    end,
+    true.

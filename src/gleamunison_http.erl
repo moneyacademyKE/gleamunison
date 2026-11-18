@@ -12,12 +12,15 @@ start_link(Port) when is_integer(Port) ->
     gen_server:start_link(?MODULE, Port, []).
 
 start_server(Port) when is_integer(Port) ->
-    ensure_storage(),
-    ensure_web_session(),
-    ensure_sync_listener(),
-    case gleamunison_runtime_sup:start_http(Port) of
-        {ok, Pid} -> wait_for_server(Pid), ok;
-        {error, {already_started, Pid}} -> wait_for_server(Pid), ok;
+    case ensure_storage() of
+        ok ->
+            ensure_web_session(),
+            ensure_sync_listener(),
+            case gleamunison_runtime_sup:start_http(Port) of
+                {ok, Pid} -> wait_for_server(Pid), ok;
+                {error, {already_started, Pid}} -> wait_for_server(Pid), ok;
+                {error, Reason} -> {error, Reason}
+            end;
         {error, Reason} -> {error, Reason}
     end.
 
@@ -36,24 +39,18 @@ open_store() ->
     case try gleamunison@cli_lifecycle:resolve_store_path() of
         Result -> Result
     catch
-        _:_ -> {error, store_path_unavailable}
+        _:_ -> {error, <<"store path unavailable">>}
     end of
         {ok, Path} ->
             _ = filelib:ensure_dir(binary_to_list(Path)),
             case gleamunison_storage:dets_new(Path) of
                 {ok, _} -> ok;
-                _ -> in_memory()
+                {error, Reason} -> {error, Reason}
             end;
-        %% No resolvable path (or a store that will not open): the server still
-        %% has to boot, and an in-memory store is the honest degradation.
-        _ -> in_memory()
-    end.
-
-in_memory() ->
-    try gleamunison_storage:new() of
-        _ -> ok
-    catch
-        _:_ -> ok
+        %% A configured DETS store that cannot be opened is not a reason to
+        %% silently run on volatile ETS. Refuse to start so readiness and
+        %% operators see the real storage error instead of a healthy lie.
+        {error, Reason} -> {error, Reason}
     end.
 
 %% A peer is a listener plus a store. `sync <host:port>` has always been able
