@@ -262,28 +262,12 @@ fn eval_terms_collecting(
 ) -> Result(#(String, SessionState), String) {
   case terms {
     [] -> Ok(#(last, state))
-    [term, ..rest] -> {
-      case term {
-        elab_types.SList([elab_types.SVar("define"), elab_types.SVar(name), val]) ->
-          case repl_eval.handle_define(name, val, state.cache, state.defs) {
-            Ok(#(cache, defs)) ->
-              eval_terms_collecting(with_defs(state, cache, defs), rest, name)
-            Error(err) -> Error("define " <> name <> ": " <> err)
-          }
-        _ ->
-          case
-            repl_eval.do_eval(term, "session_expr", state.cache, state.defs)
-          {
-            Ok(#(value, _, cache)) ->
-              eval_terms_collecting(
-                SessionState(..state, cache: cache),
-                rest,
-                value,
-              )
-            Error(err) -> Error("eval: " <> err)
-          }
+    [term, ..rest] ->
+      case step_term(state, term, "session_expr") {
+        Ok(#(next, Some(value))) -> eval_terms_collecting(next, rest, value)
+        Ok(#(next, None)) -> eval_terms_collecting(next, rest, last)
+        Error(err) -> Error(err)
       }
-    }
   }
 }
 
@@ -293,22 +277,31 @@ fn eval_terms(
 ) -> Result(SessionState, String) {
   case terms {
     [] -> Ok(state)
-    [term, ..rest] -> {
-      case term {
-        elab_types.SList([elab_types.SVar("define"), elab_types.SVar(name), val]) ->
-          case repl_eval.handle_define(name, val, state.cache, state.defs) {
-            Ok(#(cache, defs)) ->
-              eval_terms(with_defs(state, cache, defs), rest)
-            Error(err) -> Error("define " <> name <> ": " <> err)
-          }
-        _ ->
-          case repl_eval.do_eval(term, "mcp_boot", state.cache, state.defs) {
-            Ok(#(_, _, cache)) ->
-              eval_terms(SessionState(..state, cache: cache), rest)
-            Error(err) -> Error("eval: " <> err)
-          }
+    [term, ..rest] ->
+      case step_term(state, term, "mcp_boot") {
+        Ok(#(next, _)) -> eval_terms(next, rest)
+        Error(err) -> Error(err)
       }
-    }
+  }
+}
+
+fn step_term(
+  state: SessionState,
+  term: elab_types.SurfaceTerm,
+  expr_label: String,
+) -> Result(#(SessionState, option.Option(String)), String) {
+  case term {
+    elab_types.SList([elab_types.SVar("define"), elab_types.SVar(name), val]) ->
+      case repl_eval.handle_define(name, val, state.cache, state.defs) {
+        Ok(#(cache, defs)) -> Ok(#(with_defs(state, cache, defs), Some(name)))
+        Error(err) -> Error("define " <> name <> ": " <> err)
+      }
+    _ ->
+      case repl_eval.do_eval(term, expr_label, state.cache, state.defs) {
+        Ok(#(value, _, cache)) ->
+          Ok(#(SessionState(..state, cache: cache), Some(value)))
+        Error(err) -> Error("eval: " <> err)
+      }
   }
 }
 

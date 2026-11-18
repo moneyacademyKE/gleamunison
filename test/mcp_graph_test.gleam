@@ -109,3 +109,26 @@ pub fn graph_results_preserve_order_and_deduplication_test() {
   list.filter(terms, list.contains(fixture_names, _))
   |> should.equal(["repeat", "alpha", "zeta", "target"])
 }
+
+pub fn load_file_and_eval_source_agree_on_mixed_terms_test() {
+  let source =
+    "
+(define shared 7)
+(+ shared 1)
+"
+  let path = "/tmp/mcp-session-shared-step.lisp"
+  let assert Ok(Nil) = simplifile.write(path, source)
+  let assert Ok(loaded) = mcp_session.load_file(mcp_session.boot(), path)
+  let assert Ok(#(value, evaluated)) =
+    mcp_session.eval_source(mcp_session.boot(), source)
+  let _ = simplifile.delete(path)
+  mcp_session.defs_by_kind(loaded, "term")
+  |> should.equal(mcp_session.defs_by_kind(evaluated, "term"))
+  value |> should.equal("8")
+}
+
+pub fn eval_source_keeps_define_error_prefix_test() {
+  let assert Error(err) =
+    mcp_session.eval_source(mcp_session.boot(), "(define broken missing)")
+  string.starts_with(err, "define broken: ") |> should.be_true
+}
