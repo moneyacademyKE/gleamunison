@@ -35,3 +35,18 @@ pub fn datalog_reports_missing_script_test() {
   let assert Error(err) = cli_datalog.run("/nonexistent/script.lisp")
   string.contains(err, "cannot read script") |> should.be_true
 }
+
+pub fn bare_and_wrapped_defines_share_one_path_test() {
+  let assert Ok(out) =
+    cli_datalog.eval_source(
+      "(define bare 1)\n(define wrapped 2)\n(+ bare wrapped)\n",
+    )
+  string.contains(out, "(defined bare)") |> should.be_true
+  string.contains(out, "(defined wrapped)") |> should.be_true
+  string.split(out, "\n") |> list.last |> should.equal(Ok("3"))
+}
+
+pub fn define_error_keeps_name_prefix_test() {
+  let assert Error(err) = cli_datalog.eval_source("(define broken missing)\n")
+  string.starts_with(err, "define broken: ") |> should.be_true
+}
