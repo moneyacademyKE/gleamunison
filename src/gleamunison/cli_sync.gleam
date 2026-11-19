@@ -41,15 +41,18 @@ pub fn command(args: List(String)) -> Result(Nil, #(Int, String)) {
       )
       // Pulled content is admitted content: it entered this store just now, so
       // it belongs in the content log beside the definitions `publish` admits.
-      list.each(new_refs, fn(ref) {
-        let _ =
+      use Nil <- result.try(
+        list.try_each(new_refs, fn(ref) {
           store_log.record_content(
             cli_lifecycle.root_dir(context),
             identity.ref_hex(ref),
             "sync",
           )
-        Nil
-      })
+          |> result.map_error(fn(reason) {
+            "sync: content log failed: " <> reason
+          })
+        }),
+      )
       use _ <- result.try(case branch {
         None -> Ok(Nil)
         Some(name) -> pull_branch(peer, name, adapter)
