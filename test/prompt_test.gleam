@@ -3,6 +3,7 @@ import gleam/string
 import gleamunison/codebase
 import gleamunison/identity.{ref_hex}
 import gleamunison/prompt
+import gleamunison/storage
 
 pub fn put_then_get_roundtrip_test() {
   let cb = codebase.empty()
@@ -64,6 +65,17 @@ pub fn get_unknown_ref_is_not_found_test() {
   let cb = codebase.empty()
   let assert Ok(#(_cb, ref)) = prompt.put_checked(codebase.empty(), "elsewhere")
   let assert Error(prompt.NotFound) = prompt.get(cb, ref)
+}
+
+pub fn get_preserves_storage_failure_test() {
+  let adapter = storage.inmemory()
+  let failing =
+    storage.StorageAdapter(..adapter, lookup: fn(_) {
+      Error(storage.IoError("disk offline"))
+    })
+  let assert Ok(#(_, ref)) = prompt.put_checked(codebase.empty(), "elsewhere")
+  let assert Error(prompt.Storage("io error: disk offline")) =
+    prompt.get(codebase.with_adapter(failing), ref)
 }
 
 pub fn put_joins_the_dag_test() {

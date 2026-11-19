@@ -16,6 +16,7 @@ import gleam/result
 import gleam/string
 import gleamunison/codebase.{type Codebase}
 import gleamunison/identity.{type DefinitionRef, Ref, hash_bytes}
+import gleamunison/storage
 
 pub type PromptError {
   NotFound
@@ -71,7 +72,7 @@ pub fn get(cb: Codebase, ref: DefinitionRef) -> Result(String, PromptError) {
         Error(_) -> Error(Unreadable)
       }
     Ok(None) -> Error(NotFound)
-    Error(_) -> Error(Storage("lookup failed"))
+    Error(error) -> Error(Storage(storage.describe_error(error)))
   }
 }
 
