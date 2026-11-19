@@ -11,7 +11,7 @@ import gleam/string
 import gleamunison/ast
 import gleamunison/codebase
 import gleamunison/identity.{
-  type DefinitionRef, type Hash, Ref, hash_bytes, hash_to_debug_string,
+  type DefinitionRef, type Hash, Ref, hash_bytes, ref_hex,
 }
 
 pub type Patch {
@@ -46,18 +46,9 @@ pub fn lookup(p: Patch, ref: DefinitionRef) -> Result(DefinitionRef, Nil) {
 pub fn hash_of(p: Patch) -> Hash {
   let body =
     p.replacements
-    |> list.map(fn(pair) {
-      hash_to_debug_string(ref_hash(pair.0))
-      <> "->"
-      <> hash_to_debug_string(ref_hash(pair.1))
-    })
+    |> list.map(fn(pair) { ref_hex(pair.0) <> "->" <> ref_hex(pair.1) })
     |> string.join(",")
   hash_bytes(bit_array.from_string("patch:" <> p.name <> ":" <> body))
-}
-
-fn ref_hash(r: DefinitionRef) -> Hash {
-  let Ref(h) = r
-  h
 }
 
 /// Which of these definitions reference `target`?

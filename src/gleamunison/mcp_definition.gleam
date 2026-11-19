@@ -19,10 +19,7 @@ pub fn content_hex(
   entry: Entry,
 ) -> Option(String) {
   case agent_read_model.stored_ref(entry) {
-    Some(ref) -> {
-      let identity.Ref(hash) = ref
-      Some(identity.hash_to_debug_string(hash))
-    }
+    Some(ref) -> Some(identity.ref_hex(ref))
     None ->
       case
         test_runner.elaborated_def_for(
@@ -34,9 +31,9 @@ pub fn content_hex(
         Error(_) -> None
         Ok(definition) ->
           Some(
-            identity.hash_to_debug_string(codebase.hash_of_definition(
-              definition,
-            )),
+            identity.ref_hex(
+              identity.Ref(codebase.hash_of_definition(definition)),
+            ),
           )
       }
   }

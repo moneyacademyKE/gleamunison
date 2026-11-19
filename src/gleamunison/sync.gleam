@@ -5,7 +5,7 @@ import gleam/set
 import gleam/string
 import gleamunison/codebase.{type Codebase}
 import gleamunison/evidence
-import gleamunison/identity.{type DefinitionRef, Ref, hash_to_debug_string}
+import gleamunison/identity.{type DefinitionRef, ref_hex}
 import gleamunison/sync_types.{
   type PeerId, type SyncError, ConnectionFailed, HashConflict, PeerId,
   TransferFailed, sync_connect, sync_receive_diff, sync_request_defs,
@@ -205,11 +205,7 @@ pub fn pull_sync(
         }),
       )
       let our_refs = refs
-      let ref_strings =
-        list.map(our_refs, fn(r) {
-          let Ref(h) = r
-          hash_to_debug_string(h)
-        })
+      let ref_strings = list.map(our_refs, ref_hex)
       case sync_send_refs(name, ref_strings) {
         Ok(_) -> {
           case sync_receive_diff(name) {
@@ -218,12 +214,7 @@ pub fn pull_sync(
                 Ok(def_blobs) -> {
                   use Nil <- result.try(validate_chunk_set(diff_refs, def_blobs))
                   let compare_refs = fn(r1: DefinitionRef, r2: DefinitionRef) {
-                    let Ref(h1) = r1
-                    let Ref(h2) = r2
-                    string.compare(
-                      hash_to_debug_string(h1),
-                      hash_to_debug_string(h2),
-                    )
+                    string.compare(ref_hex(r1), ref_hex(r2))
                   }
                   let pq = priority_queue.new(compare_refs)
                   let accept =

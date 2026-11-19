@@ -7,7 +7,7 @@ import gleamunison/ast
 import gleamunison/codebase
 import gleamunison/effect_evidence
 import gleamunison/elab_types
-import gleamunison/identity.{Ref, hash_to_debug_string, parse_ref_hex}
+import gleamunison/identity.{Ref, parse_ref_hex, ref_hex}
 import gleamunison/namespace
 import gleamunison/storage.{type StorageAdapter}
 import gleamunison/store_log
@@ -64,8 +64,12 @@ fn elaborate(
       Ok(definition) ->
         case definition {
           ast.TermDef(term, _) -> {
-            let Ref(hash) = Ref(codebase.hash_of_definition(definition))
-            Ok(Entry(name, hash_to_debug_string(hash), definition, term))
+            Ok(Entry(
+              name,
+              ref_hex(Ref(codebase.hash_of_definition(definition))),
+              definition,
+              term,
+            ))
           }
           _ -> Error(name <> " is not a term definition")
         }
