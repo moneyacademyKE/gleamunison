@@ -14,7 +14,6 @@ import gleamunison/cli_lifecycle
 import gleamunison/cli_result
 import gleamunison/cli_store
 import gleamunison/codebase
-import gleamunison/elab_types
 import gleamunison/manifest
 import gleamunison/pkg
 import gleamunison/publication
@@ -52,17 +51,7 @@ fn publish_outcome(args: List(String)) -> Result(Nil, String) {
       use #(cache, defs, file_names) <- result.try(verify.load_defs_file_scoped(
         path,
       ))
-      let term_names =
-        list.filter_map(defs, fn(pair) {
-          case pair.1 {
-            elab_types.SurfaceTermDef(_) ->
-              case list.contains(file_names, pair.0) {
-                True -> Ok(pair.0)
-                False -> Error(Nil)
-              }
-            _ -> Error(Nil)
-          }
-        })
+      let term_names = publication.term_names(defs, file_names)
       use pairs <- result.try(publication.hash_defs(term_names, defs, cache))
       pkg.publish_to_store_production(adapter, pairs, name, version)
       |> result.map(fn(hex) {

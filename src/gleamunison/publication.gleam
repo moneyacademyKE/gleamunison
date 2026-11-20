@@ -235,12 +235,12 @@ fn bind_names(
   |> result.map(fn(_) { Nil })
 }
 
-/// Keep only names that bind surface term definitions.
+/// Keep only file-local names that bind surface term definitions.
 pub fn term_names(
-  names: List(String),
   definitions: List(#(String, elab_types.SurfaceDef)),
+  file_names: List(String),
 ) -> List(String) {
-  list.filter(names, fn(name) {
+  list.filter(file_names, fn(name) {
     case list.key_find(definitions, name) {
       Ok(elab_types.SurfaceTermDef(_)) -> True
       _ -> False

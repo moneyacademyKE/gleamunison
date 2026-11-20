@@ -70,7 +70,7 @@ fn publish(
     False -> {
       use loaded <- result.try(source_loader.load(source))
       let names =
-        publication.term_names(loaded.names, loaded.definitions)
+        publication.term_names(loaded.definitions, loaded.names)
         |> list.filter(fn(name) { !string.starts_with(name, "test_") })
       case names {
         [] -> Error("publish: no non-test term definitions supplied")

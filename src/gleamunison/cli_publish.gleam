@@ -14,7 +14,6 @@ import gleam/result
 import gleam/string
 import gleamunison/cli_lifecycle
 import gleamunison/cli_result
-import gleamunison/elab_types.{SurfaceTermDef}
 import gleamunison/identity.{short_hash_hex}
 import gleamunison/publication
 import gleamunison/publication_index
@@ -61,17 +60,7 @@ fn publish_with_store(
           fail("publish: " <> err)
         }
         Ok(#(cache, defs, file_names)) -> {
-          let term_names =
-            list.filter_map(defs, fn(pair) {
-              case pair.1 {
-                SurfaceTermDef(_) ->
-                  case list.contains(file_names, pair.0) {
-                    True -> Ok(pair.0)
-                    False -> Error(Nil)
-                  }
-                _ -> Error(Nil)
-              }
-            })
+          let term_names = publication.term_names(defs, file_names)
           case publication.subjects(term_names, defs, cache) {
             Error(err) -> {
               let _ = adapter.close()
