@@ -15,7 +15,9 @@ import gleamunison/verify
 import gleeunit/should
 
 fn boot() {
-  repl_eval.bootstrap_defs(verify.get_init_defs(), empty_cache())
+  let assert Ok(value) =
+    repl_eval.bootstrap_defs(verify.get_init_defs(), empty_cache())
+  value
 }
 
 fn definition(name: String, source: String) {

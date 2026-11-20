@@ -155,8 +155,10 @@ fn read_terms(path: String) -> Result(List(SurfaceTerm), String) {
 fn run_file(path: String) -> Result(option.Option(String), String) {
   use terms <- result.try(read_terms(path))
   let init_defs = get_init_defs()
-  let #(cache, bootstrap_list) =
-    repl_eval.bootstrap_defs(init_defs, empty_cache())
+  use #(cache, bootstrap_list) <- result.try(repl_eval.bootstrap_defs(
+    init_defs,
+    empty_cache(),
+  ))
   case verify_terms_valued(terms, cache, bootstrap_list, option.None) {
     Ok(#(_, _, last)) -> Ok(last)
     Error(err) -> Error(err)
@@ -184,8 +186,10 @@ pub fn load_defs_file_scoped(
 ) -> Result(#(TypeCache, List(#(String, SurfaceDef)), List(String)), String) {
   use terms <- result.try(read_terms(path))
   let init_defs = get_init_defs()
-  let #(cache, bootstrap_list) =
-    repl_eval.bootstrap_defs(init_defs, empty_cache())
+  use #(cache, bootstrap_list) <- result.try(repl_eval.bootstrap_defs(
+    init_defs,
+    empty_cache(),
+  ))
   let names = defined_names(terms, [])
   use #(c, defs) <- result.try(fold_defines(terms, cache, bootstrap_list))
   Ok(#(c, defs, names))

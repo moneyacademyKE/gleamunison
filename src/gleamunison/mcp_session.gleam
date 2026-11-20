@@ -61,7 +61,7 @@ pub fn from_store(
 
 /// Fresh scratch-only session: bootstrap definitions, no ambient store.
 pub fn boot() -> SessionState {
-  let #(cache, defs) =
+  let assert Ok(#(cache, defs)) =
     repl_eval.bootstrap_defs(verify.get_init_defs(), empty_cache())
   let entries =
     list.map(defs, fn(pair) {

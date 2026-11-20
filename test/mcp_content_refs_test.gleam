@@ -23,7 +23,7 @@ pub fn mcp_content_ref_is_distinct_from_name_ref_and_runs_test() {
   let name = "mcp-forty-two"
   let assert Ok(Nil) = simplifile.write(path, "(define " <> name <> " 42)\n")
   let assert Ok(surface) = parser.parse_string("42")
-  let #(cache, defs) =
+  let assert Ok(#(cache, defs)) =
     repl_eval.bootstrap_defs(verify.get_init_defs(), empty_cache())
   let all_defs = [#(name, SurfaceTermDef(surface)), ..defs]
   let assert Ok(definition) =

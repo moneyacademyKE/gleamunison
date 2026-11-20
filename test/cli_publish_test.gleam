@@ -5,7 +5,9 @@ import gleamunison/types.{empty_cache}
 import gleamunison/verify
 
 fn boot() {
-  repl_eval.bootstrap_defs(verify.get_init_defs(), empty_cache())
+  let assert Ok(value) =
+    repl_eval.bootstrap_defs(verify.get_init_defs(), empty_cache())
+  value
 }
 
 pub fn hash_defs_flags_console_def_effectful_test() {

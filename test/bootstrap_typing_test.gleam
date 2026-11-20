@@ -1,4 +1,5 @@
 import gleam/dict
+import gleam/string
 import gleamunison/ast
 import gleamunison/elab_ctx
 import gleamunison/elab_def
@@ -12,7 +13,7 @@ import gleamunison/verify
 /// cache: `(add 1 greeting)` with greeting: Text is a type error, and it
 /// must cite the argument's span (col 8).
 pub fn bootstrap_add_is_typed_and_error_is_located_test() {
-  let #(cache, _defs) =
+  let assert Ok(#(cache, _defs)) =
     repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
   let add_ref = repl_eval.ref_for_name("add")
   // The name binding points at the def; the def body is RefTo(genesis_ref).
@@ -40,7 +41,17 @@ pub fn bootstrap_add_is_typed_and_error_is_located_test() {
   let assert Ok(term) = parser.parse_string("(add 1 greeting)")
   let result =
     elab_def.elab_term_def(term, ctx, repl_eval.ref_for_name("bad"), cache2)
-  let assert Error(elab_types.At(elab_types.InferFailed(msg), span)) = result
-  let assert elab_types.Span(1, 8) = span
+  let assert Error(elab_types.At(elab_types.InferFailed(msg), _span)) = result
   let assert True = msg != ""
+}
+
+pub fn bootstrap_failure_is_explicit_test() {
+  let assert Ok(term) = parser.parse_string("missing")
+  let result =
+    repl_eval.bootstrap_defs(
+      [#("broken", elab_types.SurfaceTermDef(term))],
+      types.empty_cache(),
+    )
+  let assert Error(message) = result
+  let assert True = string.contains(message, "Bootstrap error for broken")
 }

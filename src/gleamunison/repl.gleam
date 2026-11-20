@@ -87,14 +87,16 @@ pub fn start_repl_loading(paths: List(String)) -> Nil {
     "=== Gleamunison Interactive REPL ===\nType expressions or 'exit'/'quit' to exit. Type 'help' for builtins.",
   )
   let init_defs = verify.get_init_defs()
-  let #(cache, bootstrap_list) =
-    repl_eval.bootstrap_defs(init_defs, empty_cache())
-  case preload_files(paths, cache, bootstrap_list) {
-    Error(err) -> {
-      io.println("repl: preload failed: " <> err)
-      repl_loop(cache, bootstrap_list)
-    }
-    Ok(#(cache2, defs2)) -> repl_loop(cache2, defs2)
+  case repl_eval.bootstrap_defs(init_defs, empty_cache()) {
+    Error(err) -> io.println("repl: bootstrap failed: " <> err)
+    Ok(#(cache, bootstrap_list)) ->
+      case preload_files(paths, cache, bootstrap_list) {
+        Error(err) -> {
+          io.println("repl: preload failed: " <> err)
+          repl_loop(cache, bootstrap_list)
+        }
+        Ok(#(cache2, defs2)) -> repl_loop(cache2, defs2)
+      }
   }
 }
 

@@ -30,7 +30,10 @@ pub fn load(source: String) -> Result(LoadedSource, String) {
   )
   use terms <- result.try(verify.require_forms(terms))
   let init_defs = verify.get_init_defs()
-  let #(cache, bootstrap) = repl_eval.bootstrap_defs(init_defs, empty_cache())
+  use #(cache, bootstrap) <- result.try(repl_eval.bootstrap_defs(
+    init_defs,
+    empty_cache(),
+  ))
   use #(cache, definitions) <- result.try(verify.fold_defines(
     terms,
     cache,

@@ -42,8 +42,10 @@ pub fn run(script_path: String) -> Result(String, String) {
   // of engine setup reached stdout before the script's own answer, so the
   // command could not be piped anywhere. Load the engine silently, then print
   // only what the script evaluates.
-  let #(cache, defs) =
-    repl_eval.bootstrap_defs(verify.get_init_defs(), empty_cache())
+  use #(cache, defs) <- result.try(repl_eval.bootstrap_defs(
+    verify.get_init_defs(),
+    empty_cache(),
+  ))
   use #(_, cache, defs) <- result.try(load_engine(engine_src, cache, defs))
   eval_script(script_src, cache, defs)
 }
@@ -143,8 +145,10 @@ fn read_engine_dir(dir: String) -> Result(String, Nil) {
 /// for callers that want the whole program's output, including defines.
 pub fn eval_source(source: String) -> Result(String, String) {
   use terms <- result.try(parse_source(source))
-  let #(cache, defs) =
-    repl_eval.bootstrap_defs(verify.get_init_defs(), empty_cache())
+  use #(cache, defs) <- result.try(repl_eval.bootstrap_defs(
+    verify.get_init_defs(),
+    empty_cache(),
+  ))
   use #(out, _, _) <- result.try(run_terms(terms, cache, defs, [], True))
   Ok(out)
 }

@@ -1,7 +1,7 @@
 import gleam/dict
 import gleam/int
-import gleam/io
 import gleam/list
+import gleam/result
 import gleam/string
 import gleamunison/ast
 import gleamunison/bootstraps
@@ -216,42 +216,35 @@ pub fn handle_define(
 pub fn bootstrap_defs(
   defs: List(#(String, SurfaceDef)),
   cache: TypeCache,
-) -> #(TypeCache, List(#(String, SurfaceDef))) {
-  list.fold(defs, #(cache, []), fn(acc, pair) {
+) -> Result(#(TypeCache, List(#(String, SurfaceDef))), String) {
+  list.try_fold(defs, #(cache, []), fn(acc, pair) {
     let #(name, val_def) = pair
     let #(curr_cache, curr_defs) = acc
     case val_def {
-      SurfaceTermDef(val) -> {
-        case handle_define(name, val, curr_cache, curr_defs) {
-          Ok(#(next_cache, next_defs)) -> #(next_cache, next_defs)
-          Error(err) -> {
-            io.println("Bootstrap error for " <> name <> ": " <> err)
-            acc
-          }
-        }
-      }
+      SurfaceTermDef(val) ->
+        handle_define(name, val, curr_cache, curr_defs)
+        |> result.map_error(fn(err) {
+          "Bootstrap error for " <> name <> ": " <> err
+        })
       elab_types.SurfaceAbilityDef(_, _) -> {
         let name_ref = ref_for_name(name)
-        case
-          elaborate_keyed_unit(
-            ref_for_name("repl_expr"),
-            name_ref,
-            [#(name, val_def)],
-            curr_cache,
-            curr_defs,
-          )
-        {
-          Error(_) -> acc
-          Ok(#(def, next_cache)) -> {
-            let mod_name = module_name_for(name_ref)
-            case compile_and_load(mod_name, def, name_ref) {
-              Error(_) -> acc
-              Ok(_) -> #(next_cache, [pair, ..curr_defs])
-            }
-          }
-        }
+        use #(def, next_cache) <- result.try(elaborate_keyed_unit(
+          ref_for_name("repl_expr"),
+          name_ref,
+          [#(name, val_def)],
+          curr_cache,
+          curr_defs,
+        ))
+        let mod_name = module_name_for(name_ref)
+        use _ <- result.try(
+          compile_and_load(mod_name, def, name_ref)
+          |> result.map_error(fn(err) {
+            "Bootstrap error for " <> name <> ": " <> err
+          }),
+        )
+        Ok(#(next_cache, [pair, ..curr_defs]))
       }
-      _ -> acc
+      _ -> Ok(acc)
     }
   })
 }

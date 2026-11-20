@@ -20,7 +20,7 @@ import simplifile
 import test_ffi.{rescue, stop_db, with_db_path}
 
 pub fn db_operations_have_concrete_signatures_test() {
-  let #(cache, _) =
+  let assert Ok(#(cache, _)) =
     repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
   let assert Ok(CTAbility(operations)) =
     dict.get(cache.entries, repl_eval.ref_for_name("Db"))
@@ -35,7 +35,7 @@ pub fn db_operations_have_concrete_signatures_test() {
 }
 
 pub fn db_rejects_wrong_argument_types_test() {
-  let #(cache, defs) =
+  let assert Ok(#(cache, defs)) =
     repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
   let assert Ok(term) =
     parser.parse_string("(do Db transact \"not-a-list\" (list))")
@@ -43,7 +43,7 @@ pub fn db_rejects_wrong_argument_types_test() {
 }
 
 pub fn db_call_is_effectful_for_publication_test() {
-  let #(cache, defs) =
+  let assert Ok(#(cache, defs)) =
     repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
   let assert Ok(term) = parser.parse_string("(do Db get \"person:1\" \"name\")")
   let user_defs = [#("db-read", SurfaceTermDef(term)), ..defs]

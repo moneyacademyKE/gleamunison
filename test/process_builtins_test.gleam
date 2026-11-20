@@ -6,7 +6,9 @@ import gleamunison/verify
 import gleeunit/should
 
 fn boot() {
-  repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
+  let assert Ok(value) =
+    repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
+  value
 }
 
 fn eval_source(source: String) {

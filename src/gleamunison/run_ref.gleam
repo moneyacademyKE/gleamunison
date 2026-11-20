@@ -178,11 +178,15 @@ fn execute(
           // elaborator references by name, exactly as the REPL and `verify`
           // establish them. Without it a stored definition that adds two
           // numbers looks like it depends on a missing definition.
-          let _ =
+          use _ <- result.try(
             repl_eval.bootstrap_defs(
               verify.get_init_defs(),
               types.empty_cache(),
             )
+            |> result.map_error(fn(reason) {
+              EvaluationFailed(ref, "bootstrap failed: " <> reason)
+            }),
+          )
           use names <- result.try(
             name_snapshot.read(adapter, branch)
             |> result.map_error(fn(reason) { Unreadable(ref, reason) }),
@@ -239,8 +243,12 @@ pub fn inspect_function_on_branch(
   )
   case definition {
     ast.TermDef(typ: typ, ..) -> {
-      let _ =
+      use _ <- result.try(
         repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
+        |> result.map_error(fn(reason) {
+          Unreadable(ref, "bootstrap failed: " <> reason)
+        }),
+      )
       use names <- result.try(
         name_snapshot.read(adapter, branch)
         |> result.map_error(fn(reason) { Unreadable(ref, reason) }),
