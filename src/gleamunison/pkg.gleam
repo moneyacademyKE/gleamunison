@@ -246,9 +246,13 @@ fn install_recursive(
             }),
             policy,
           )
-          |> result.map_error(fn(missing) {
-            "install REFUSED — no passing test evidence for: "
-            <> string.join(missing, ", ")
+          |> result.map_error(fn(error) {
+            case error {
+              turnstile.Missing(missing) ->
+                "install REFUSED — no passing test evidence for: "
+                <> string.join(missing, ", ")
+              turnstile.Storage(reason) -> storage.describe_error(reason)
+            }
           })
         False -> Ok(list.map(m.defs, manifest.def_name))
       })
@@ -298,7 +302,15 @@ fn publish_to_store_with_policy(
   version: String,
   policy: trust.TrustPolicy,
 ) -> Result(String, List(String)) {
-  use _ <- result.try(turnstile.check_with_policy(adapter, defs, policy))
+  use _ <- result.try(
+    turnstile.check_with_policy(adapter, defs, policy)
+    |> result.map_error(fn(error) {
+      case error {
+        turnstile.Missing(missing) -> missing
+        turnstile.Storage(reason) -> [storage.describe_error(reason)]
+      }
+    }),
+  )
   let m =
     list.fold(defs, manifest.new(name, version), fn(m, d) {
       manifest.add_def_with_effect(m, d.0, d.1, d.2)

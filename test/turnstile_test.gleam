@@ -9,7 +9,7 @@ fn adapter() {
 pub fn missing_evidence_is_refused_test() {
   let a = adapter()
   let defs = [#("parse-json", "abc123", False), #("render", "def456", False)]
-  let assert Error(missing) = turnstile.check(a, defs)
+  let assert Error(turnstile.Missing(missing)) = turnstile.check(a, defs)
   assert missing == ["parse-json", "render"]
 }
 
@@ -52,7 +52,7 @@ pub fn failing_verdict_is_not_evidence_test() {
       payload: "test_parse-json: 1 passed, 2 failed",
       ts: 1000,
     )
-  let assert Error(missing) =
+  let assert Error(turnstile.Missing(missing)) =
     turnstile.check(a, [#("parse-json", "abc123", False)])
   assert missing == ["parse-json"]
 }
@@ -68,7 +68,7 @@ pub fn mixed_batch_names_exactly_the_unevidenced_test() {
       payload: "ok",
       ts: 1,
     )
-  let assert Error(missing) =
+  let assert Error(turnstile.Missing(missing)) =
     turnstile.check(a, [
       #("good", "good", False),
       #("bad", "bad", False),
@@ -81,7 +81,7 @@ pub fn test_defs_are_not_gated_test() {
   // Test defs produce evidence; requiring evidence FOR them is a
   // chicken-and-egg loop. The turnstile excludes them by name prefix.
   let a = adapter()
-  let assert Error(missing) =
+  let assert Error(turnstile.Missing(missing)) =
     turnstile.check(a, [
       #("test_parse-json", "anyhash", False),
       #("parse-json", "none", False),
@@ -126,7 +126,7 @@ pub fn io_attestation_never_admits_pure_def_test() {
       payload: "trust me",
       ts: 1,
     )
-  let assert Error(missing) =
+  let assert Error(turnstile.Missing(missing)) =
     turnstile.check(a, [#("verdict", "purehash", False)])
   assert missing == ["verdict"]
 }
@@ -135,6 +135,7 @@ pub fn io_attestation_never_admits_pure_def_test() {
 /// attestation of any kind is still refused.
 pub fn effectful_without_evidence_is_refused_test() {
   let a = adapter()
-  let assert Error(missing) = turnstile.check(a, [#("main", "nope", True)])
+  let assert Error(turnstile.Missing(missing)) =
+    turnstile.check(a, [#("main", "nope", True)])
   assert missing == ["main"]
 }

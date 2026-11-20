@@ -9,7 +9,7 @@ import gleamunison/effect_evidence
 import gleamunison/elab_types
 import gleamunison/identity.{Ref, parse_ref_hex, ref_hex}
 import gleamunison/namespace
-import gleamunison/storage.{type StorageAdapter}
+import gleamunison/storage
 import gleamunison/store_log
 import gleamunison/test_runner
 import gleamunison/trust
@@ -112,7 +112,7 @@ pub fn hash_defs(
 /// Admit selected subjects through the evidence turnstile, store their content,
 /// and bind their names on the target branch.
 pub fn admit(
-  adapter: StorageAdapter,
+  adapter: storage.StorageAdapter,
   directory: String,
   branch: String,
   selected: List(Subject),
@@ -146,8 +146,10 @@ pub fn admit(
   )
 
   case turnstile.check_with_policy(adapter, pairs, policy) {
-    Error(missing) ->
+    Error(turnstile.Missing(missing)) ->
       Error(MissingEvidence(missing_subjects(missing, selected)))
+    Error(turnstile.Storage(reason)) ->
+      Error(Failed(storage.describe_error(reason)))
     Ok(_) -> {
       use _ <- result.try(
         store_definitions(adapter, directory, selected)
@@ -178,7 +180,7 @@ fn missing_subjects(
 }
 
 fn store_definitions(
-  adapter: StorageAdapter,
+  adapter: storage.StorageAdapter,
   directory: String,
   selected: List(Subject),
 ) -> Result(Nil, String) {
@@ -209,7 +211,7 @@ fn store_definitions(
 }
 
 fn bind_names(
-  adapter: StorageAdapter,
+  adapter: storage.StorageAdapter,
   branch: String,
   selected: List(Subject),
 ) -> Result(Nil, String) {

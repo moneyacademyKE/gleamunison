@@ -15,6 +15,12 @@ import gleamunison/evidence
 import gleamunison/storage.{type StorageAdapter}
 import gleamunison/trust
 
+/// Why the evidence gate refused: missing attestations or an unreadable store.
+pub type CheckError {
+  Missing(List(String))
+  Storage(storage.StorageError)
+}
+
 /// Check #(name, subject_hex, effectful) triples against the evidence
 /// store. Ok(all names) when every gated def is evidenced per the rule
 /// above; Error(just the unevidenced names) otherwise. `test_` defs
@@ -25,7 +31,7 @@ import gleamunison/trust
 pub fn check(
   adapter: StorageAdapter,
   defs: List(#(String, String, Bool)),
-) -> Result(List(String), List(String)) {
+) -> Result(List(String), CheckError) {
   check_with_policy(adapter, defs, trust.FixturesOnly)
 }
 
@@ -33,15 +39,15 @@ pub fn check_with_policy(
   adapter: StorageAdapter,
   defs: List(#(String, String, Bool)),
   policy: trust.TrustPolicy,
-) -> Result(List(String), List(String)) {
+) -> Result(List(String), CheckError) {
   let gated = list.filter(defs, fn(d) { !string.starts_with(d.0, "test_") })
-  let snapshot = evidence.snapshot(adapter)
+  use snapshot <- result.try(
+    evidence.snapshot(adapter)
+    |> result.map_error(Storage),
+  )
   let missing =
     list.filter_map(gated, fn(d) {
-      let accepted = case snapshot {
-        Ok(snapshot) -> admits(snapshot, d.1, d.2, policy)
-        Error(_) -> False
-      }
+      let accepted = admits(snapshot, d.1, d.2, policy)
       case accepted {
         True -> Error(Nil)
         False -> Ok(d.0)
@@ -49,7 +55,7 @@ pub fn check_with_policy(
     })
   case missing {
     [] -> Ok(list.map(defs, fn(d) { d.0 }))
-    _ -> Error(missing)
+    _ -> Error(Missing(missing))
   }
 }
 

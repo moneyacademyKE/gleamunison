@@ -63,7 +63,7 @@ pub fn evidence_gate_refuses_failed_reads_test() {
       Error(storage.IoError("read failed"))
     })
   turnstile.check(broken, [#("def", "subject", True)])
-  |> should.equal(Error(["def"]))
+  |> should.equal(Error(turnstile.Storage(storage.IoError("read failed"))))
 }
 
 pub fn evidence_snapshot_preserves_storage_failure_test() {
