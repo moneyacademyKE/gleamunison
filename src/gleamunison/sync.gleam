@@ -112,14 +112,8 @@ pub fn fetch_refs(
     Error(msg) -> Error(TransferFailed(peer, msg))
     Ok(def_blobs) -> {
       use Nil <- result.try(validate_chunk_set(hexes, def_blobs))
-      list.try_fold(def_blobs, codebase, fn(cb, pair) {
-        let #(hash_hex, bytes) = pair
-        use ref <- result.try(
-          identity.parse_ref_hex(hash_hex)
-          |> result.map_error(fn(msg) { TransferFailed(peer, msg) }),
-        )
-        accept_chunk(peer, cb, ref, bytes)
-      })
+      use #(new_cb, _) <- result.try(accept_blobs(peer, codebase, def_blobs))
+      Ok(new_cb)
     }
   }
 }
@@ -151,13 +145,28 @@ pub fn admit_requested_evidence(
   blobs: List(#(String, BitArray)),
 ) -> Result(Codebase, SyncError) {
   use Nil <- result.try(validate_evidence_subjects(peer, subjects, blobs))
-  list.try_fold(blobs, codebase, fn(cb, pair) {
+  use #(new_cb, _) <- result.try(accept_blobs(peer, codebase, blobs))
+  Ok(new_cb)
+}
+
+fn accept_blobs(
+  peer: PeerId,
+  codebase: Codebase,
+  blobs: List(#(String, BitArray)),
+) -> Result(#(Codebase, List(DefinitionRef)), SyncError) {
+  list.try_fold(blobs, #(codebase, []), fn(acc, pair) {
+    let #(cb, refs) = acc
     let #(hash_hex, bytes) = pair
     use ref <- result.try(
       identity.parse_ref_hex(hash_hex)
       |> result.map_error(fn(msg) { TransferFailed(peer, msg) }),
     )
-    accept_chunk(peer, cb, ref, bytes)
+    use next_cb <- result.try(accept_chunk(peer, cb, ref, bytes))
+    Ok(#(next_cb, [ref, ..refs]))
+  })
+  |> result.map(fn(pair) {
+    let #(cb, refs) = pair
+    #(cb, list.reverse(refs))
   })
 }
 
@@ -229,27 +238,16 @@ pub fn pull_sync(
                     string.compare(ref_hex(r1), ref_hex(r2))
                   }
                   let pq = priority_queue.new(compare_refs)
-                  let accept =
-                    list.try_fold(def_blobs, #(codebase, pq), fn(acc, pair) {
-                      let #(cb, q) = acc
-                      let #(hash_hex, bytes) = pair
-                      use ref <- result.try(
-                        identity.parse_ref_hex(hash_hex)
-                        |> result.map_error(fn(msg) {
-                          TransferFailed(peer, msg)
-                        }),
-                      )
-                      case accept_chunk(peer, cb, ref, bytes) {
-                        Ok(next_cb) ->
-                          Ok(#(next_cb, priority_queue.push(q, ref)))
-                        Error(e) -> Error(e)
-                      }
+                  use #(new_cb, accepted) <- result.try(accept_blobs(
+                    peer,
+                    codebase,
+                    def_blobs,
+                  ))
+                  let next_pq =
+                    list.fold(accepted, pq, fn(queue, ref) {
+                      priority_queue.push(queue, ref)
                     })
-                  case accept {
-                    Error(e) -> Error(e)
-                    Ok(#(new_cb, next_pq)) ->
-                      Ok(#(new_cb, priority_queue.to_list(next_pq)))
-                  }
+                  Ok(#(new_cb, priority_queue.to_list(next_pq)))
                 }
                 Error(msg) -> Error(TransferFailed(peer, msg))
               }
