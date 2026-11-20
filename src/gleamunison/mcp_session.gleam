@@ -350,9 +350,15 @@ fn tools(state: SessionState) -> List(Tool) {
     ),
     mcp_write.tool(),
     mcp_generation.tool(),
-    names_tool("callers_of", "name", callers_of(state, _)),
-    names_tool("deps_of", "name", deps_of(state, _)),
-    names_tool("defs_by_kind", "kind", defs_by_kind(state, _)),
+    names_tool("callers_of", "name", fn(name) {
+      Ok(codebase_graph.callers_of(visible_entries(state), name))
+    }),
+    names_tool("deps_of", "name", fn(name) {
+      Ok(codebase_graph.deps_of(visible_entries(state), name))
+    }),
+    names_tool("defs_by_kind", "kind", fn(kind) {
+      Ok(codebase_graph.defs_by_kind(visible_entries(state), kind))
+    }),
   ]
 }
 
@@ -370,30 +376,6 @@ fn names_tool(
     use value <- result.try(mcp_tools.string_arg(args, argument))
     result.map(query(value), mcp_tools.names_json)
   })
-}
-
-/// Callers of a name: every visible definition with a dependency edge to it.
-pub fn callers_of(
-  state: SessionState,
-  name: String,
-) -> Result(List(String), String) {
-  Ok(codebase_graph.callers_of(visible_entries(state), name))
-}
-
-/// Dependencies of a definition: in-corpus names its body references.
-pub fn deps_of(
-  state: SessionState,
-  name: String,
-) -> Result(List(String), String) {
-  Ok(codebase_graph.deps_of(visible_entries(state), name))
-}
-
-/// Definitions filtered by kind (term, type, ability, type-alias).
-pub fn defs_by_kind(
-  state: SessionState,
-  kind: String,
-) -> Result(List(String), String) {
-  Ok(codebase_graph.defs_by_kind(visible_entries(state), kind))
 }
 
 fn get_definition(state: SessionState, name: String) -> Result(String, String) {

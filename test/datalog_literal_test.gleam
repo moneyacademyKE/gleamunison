@@ -1,32 +1,39 @@
 import gleam/list
 import gleam/string
+import gleamunison/agent_read_model
+import gleamunison/codebase_graph
 import gleamunison/elab_types.{SInt, SVar, SurfaceTermDef}
 import gleamunison/lisp_literal
-import gleamunison/mcp_session
 import gleamunison/parser
-import gleamunison/types
 import gleeunit/should
 
 pub fn hostile_query_arguments_are_literals_not_programs_test() {
-  let state = mcp_session.from_parts(types.empty_cache(), [])
+  let entries: List(agent_read_model.Entry) = []
   list.each(["\"", "\\", "x\n\"))) (define injected 1) ;", "café🦀"], fn(value) {
-    mcp_session.callers_of(state, value) |> should.equal(Ok([]))
-    mcp_session.deps_of(state, value) |> should.equal(Ok([]))
-    mcp_session.defs_by_kind(state, value) |> should.equal(Ok([]))
+    codebase_graph.callers_of(entries, value) |> should.equal([])
+    codebase_graph.deps_of(entries, value) |> should.equal([])
+    codebase_graph.defs_by_kind(entries, value) |> should.equal([])
   })
 }
 
 pub fn graph_index_round_trips_hostile_names_and_unicode_test() {
   let target = "café🦀\"\\\n"
   let caller = "caller\"\\\n🦀"
-  let state =
-    mcp_session.from_parts(types.empty_cache(), [
-      #(target, SurfaceTermDef(SInt(1))),
-      #(caller, SurfaceTermDef(SVar(target))),
-    ])
-  mcp_session.callers_of(state, target) |> should.equal(Ok([caller]))
-  mcp_session.deps_of(state, caller) |> should.equal(Ok([target]))
-  let assert Ok(names) = mcp_session.defs_by_kind(state, "term")
+  let entries = [
+    agent_read_model.Source(
+      target,
+      SurfaceTermDef(SInt(1)),
+      agent_read_model.Scratch,
+    ),
+    agent_read_model.Source(
+      caller,
+      SurfaceTermDef(SVar(target)),
+      agent_read_model.Scratch,
+    ),
+  ]
+  codebase_graph.callers_of(entries, target) |> should.equal([caller])
+  codebase_graph.deps_of(entries, caller) |> should.equal([target])
+  let names = codebase_graph.defs_by_kind(entries, "term")
   list.sort(names, string.compare)
   |> should.equal(list.sort([target, caller], string.compare))
 }

@@ -5,12 +5,13 @@
 
 import gleam/list
 import gleam/string
+import gleamunison/agent_read_model
 import gleamunison/ast
 import gleamunison/codebase
+import gleamunison/codebase_graph
 import gleamunison/codebase_index
 import gleamunison/elab_types.{type SurfaceDef}
 import gleamunison/identity.{Ref, ref_hex}
-import gleamunison/mcp_session
 import gleamunison/test_runner
 import gleamunison/type_pretty
 import gleamunison/types
@@ -25,27 +26,25 @@ pub fn try_handle(
   case string.split(input, " ") {
     ["view", name] -> Ok(view(name, cache, defs))
     ["dependents", name] ->
-      Ok(names_or_err(mcp_session.callers_of(session(cache, defs), name)))
+      Ok(names_or_err(codebase_graph.callers_of(entries(defs), name)))
     ["dependencies", name] ->
-      Ok(names_or_err(mcp_session.deps_of(session(cache, defs), name)))
+      Ok(names_or_err(codebase_graph.deps_of(entries(defs), name)))
     ["view"] | ["dependents"] | ["dependencies"] ->
       Ok("usage: view <name> | dependents <name> | dependencies <name>")
     _ -> Error(Nil)
   }
 }
 
-fn session(
-  cache: types.TypeCache,
-  defs: List(#(String, SurfaceDef)),
-) -> mcp_session.SessionState {
-  mcp_session.from_parts(cache, defs)
+fn entries(defs: List(#(String, SurfaceDef))) -> List(agent_read_model.Entry) {
+  list.map(defs, fn(pair) {
+    agent_read_model.Source(pair.0, pair.1, agent_read_model.Scratch)
+  })
 }
 
-fn names_or_err(result: Result(List(String), String)) -> String {
-  case result {
-    Ok([]) -> "(none)"
-    Ok(names) -> string.join(names, "\n")
-    Error(err) -> "index error: " <> err
+fn names_or_err(names: List(String)) -> String {
+  case names {
+    [] -> "(none)"
+    _ -> string.join(names, "\n")
   }
 }
 

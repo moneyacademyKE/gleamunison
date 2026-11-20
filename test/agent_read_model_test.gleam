@@ -62,9 +62,12 @@ pub fn selected_branch_controls_stored_dependencies_test() {
   definition_field(main, "base", ref_hex(base_main))
   definition_field(other, "base", ref_hex(base_other))
 
-  mcp_session.deps_of(main, "answer") |> should.equal(Ok(["base"]))
-  let assert Ok(callers) = mcp_session.callers_of(main, "base")
-  list.contains(callers, "answer") |> should.be_true
+  graph_result(main, "deps_of", "answer")
+  |> string.contains("base")
+  |> should.be_true
+  graph_result(main, "callers_of", "base")
+  |> string.contains("answer")
+  |> should.be_true
   let assert Ok(hit) =
     list.find(mcp_session.search(main, "answer"), fn(hit) {
       hit.name == "answer"
@@ -101,12 +104,14 @@ pub fn scratch_shadows_branch_without_mutating_cas_test() {
 pub fn stored_type_survives_scratch_overlay_test() {
   let #(adapter, _, _, _) = seeded_branches()
   let assert Ok(published) = mcp_session.from_store(adapter, "main")
-  mcp_session.defs_by_kind(published, "type")
-  |> should.equal(Ok(["AnswerType"]))
+  graph_result(published, "defs_by_kind", "type")
+  |> string.contains("AnswerType")
+  |> should.be_true
   let assert Ok(#(_, scratched)) =
     mcp_session.define_source(published, "unrelated", "7")
-  mcp_session.defs_by_kind(scratched, "type")
-  |> should.equal(Ok(["AnswerType"]))
+  graph_result(scratched, "defs_by_kind", "type")
+  |> string.contains("AnswerType")
+  |> should.be_true
   definition_field(scratched, "AnswerType", "\\\"origin\\\":\\\"branch")
 }
 
@@ -154,6 +159,27 @@ fn content_ref(definition) {
 fn ref_hex(ref) {
   let Ref(hash) = ref
   hash_to_debug_string(hash)
+}
+
+fn graph_result(
+  state: mcp_session.SessionState,
+  tool: String,
+  value: String,
+) -> String {
+  let argument = case tool {
+    "defs_by_kind" -> "kind"
+    _ -> "name"
+  }
+  let body =
+    "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
+    <> tool
+    <> "\",\"arguments\":{\""
+    <> argument
+    <> "\":\""
+    <> value
+    <> "\"}}}"
+  let assert mcp.Respond(response) = mcp_session.handle_rpc(state, body)
+  response
 }
 
 fn definition_field(state, name, expected) {

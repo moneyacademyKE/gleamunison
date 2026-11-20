@@ -1,6 +1,8 @@
 import gleam/list
-import gleam/result
 import gleam/string
+import gleamunison/agent_read_model
+import gleamunison/codebase_graph
+import gleamunison/elab_types.{SInt, SList, SVar, SurfaceTermDef}
 import gleamunison/mcp
 import gleamunison/mcp_session
 import gleeunit/should
@@ -23,66 +25,84 @@ fn test_state() -> mcp_session.SessionState {
   state
 }
 
+fn graph_entries() -> List(agent_read_model.Entry) {
+  [
+    agent_read_model.Source(
+      "one",
+      SurfaceTermDef(SInt(1)),
+      agent_read_model.Scratch,
+    ),
+    agent_read_model.Source(
+      "inc",
+      SurfaceTermDef(SVar("one")),
+      agent_read_model.Scratch,
+    ),
+    agent_read_model.Source(
+      "inc2",
+      SurfaceTermDef(SVar("inc")),
+      agent_read_model.Scratch,
+    ),
+  ]
+}
+
+fn graph_result(
+  state: mcp_session.SessionState,
+  tool: String,
+  argument: String,
+  value: String,
+) -> String {
+  let body =
+    "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
+    <> tool
+    <> "\",\"arguments\":{\""
+    <> argument
+    <> "\":\""
+    <> value
+    <> "\"}}}"
+  let assert mcp.Respond(response) = mcp_session.handle_rpc(state, body)
+  response
+}
+
 /// callers_of answers "who references this name?" from the datalog index.
 pub fn callers_of_finds_referrers_test() {
-  let state = test_state()
-  let assert Ok(names) = mcp_session.callers_of(state, "one")
+  let names = codebase_graph.callers_of(graph_entries(), "one")
   list.contains(names, "inc") |> should.be_true
 }
 
 /// deps_of answers "what does this definition reference?" (in-corpus only).
 pub fn deps_of_lists_in_corpus_refs_test() {
-  let state = test_state()
-  let assert Ok(names) = mcp_session.deps_of(state, "inc2")
+  let names = codebase_graph.deps_of(graph_entries(), "inc2")
   list.contains(names, "inc") |> should.be_true
 }
 
 /// defs_by_kind filters the index by kind.
 pub fn defs_by_kind_terms_test() {
-  let state = test_state()
-  let assert Ok(names) = mcp_session.defs_by_kind(state, "term")
+  let names = codebase_graph.defs_by_kind(graph_entries(), "term")
   list.contains(names, "inc") |> should.be_true
 }
 
 /// Unknown name: empty result, not an error.
 pub fn callers_of_unknown_is_empty_test() {
-  let state = test_state()
-  let assert Ok(names) = mcp_session.callers_of(state, "nope-no-such-def")
-  names |> should.equal([])
+  codebase_graph.callers_of(graph_entries(), "nope-no-such-def")
+  |> should.equal([])
 }
 
 /// The MCP tool surface exposes the graph tools.
 pub fn graph_tools_registered_test() {
-  let state = test_state()
-  let body =
-    "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"callers_of\",\"arguments\":{\"name\":\"one\"}}}"
-  let resp = mcp_session.handle_rpc(state, body)
-  case resp {
-    mcp.Respond(content) -> string.contains(content, "inc") |> should.be_true
-    mcp.NoReply -> should.fail()
-  }
+  let response = graph_result(test_state(), "callers_of", "name", "one")
+  string.contains(response, "inc") |> should.be_true
 }
 
 /// Fixed graph filters are data operations, not Datalog evaluations.
 pub fn graph_queries_do_not_evaluate_datalog_test() {
-  let state = test_state()
-  let #(callers, deps, kinds, evaluations) = case
+  let #(#(callers, deps, kinds), evaluations) =
     count_index_evaluations(fn() {
-      use callers <- result.try(mcp_session.callers_of(state, "one"))
-      use deps <- result.try(mcp_session.deps_of(state, "inc2"))
-      use kinds <- result.try(mcp_session.defs_by_kind(state, "term"))
-      Ok([callers, deps, kinds])
+      #(
+        codebase_graph.callers_of(graph_entries(), "one"),
+        codebase_graph.deps_of(graph_entries(), "inc2"),
+        codebase_graph.defs_by_kind(graph_entries(), "term"),
+      )
     })
-  {
-    #(Ok([callers, deps, kinds]), evaluations) -> #(
-      callers,
-      deps,
-      kinds,
-      evaluations,
-    )
-    #(Error(_), _) -> panic as "graph query failed"
-    #(Ok(_), _) -> panic as "unexpected graph result shape"
-  }
   callers |> should.equal(["inc"])
   deps |> should.equal(["inc"])
   list.contains(kinds, "inc") |> should.be_true
@@ -91,22 +111,40 @@ pub fn graph_queries_do_not_evaluate_datalog_test() {
 
 /// Preserve the established result order and dependency de-duplication.
 pub fn graph_results_preserve_order_and_deduplication_test() {
-  let source =
-    "
-(define target 1)
-(define zeta (lam x target))
-(define alpha (lam x target))
-(define repeat (lam x (pair target target)))
-"
-  let assert Ok(#(_, state)) =
-    mcp_session.eval_source(mcp_session.boot(), source)
-  mcp_session.callers_of(state, "target")
-  |> should.equal(Ok(["repeat", "alpha", "zeta"]))
-  mcp_session.deps_of(state, "repeat")
-  |> should.equal(Ok(["pair", "target"]))
-  let assert Ok(terms) = mcp_session.defs_by_kind(state, "term")
+  let entries = [
+    agent_read_model.Source(
+      "repeat",
+      SurfaceTermDef(SList([SVar("pair"), SVar("target"), SVar("target")])),
+      agent_read_model.Scratch,
+    ),
+    agent_read_model.Source(
+      "alpha",
+      SurfaceTermDef(SVar("target")),
+      agent_read_model.Scratch,
+    ),
+    agent_read_model.Source(
+      "zeta",
+      SurfaceTermDef(SVar("target")),
+      agent_read_model.Scratch,
+    ),
+    agent_read_model.Source(
+      "target",
+      SurfaceTermDef(SInt(1)),
+      agent_read_model.Scratch,
+    ),
+    agent_read_model.Source(
+      "pair",
+      SurfaceTermDef(SInt(0)),
+      agent_read_model.Scratch,
+    ),
+  ]
+  codebase_graph.callers_of(entries, "target")
+  |> should.equal(["repeat", "alpha", "zeta"])
+  codebase_graph.deps_of(entries, "repeat")
+  |> should.equal(["pair", "target"])
   let fixture_names = ["target", "zeta", "alpha", "repeat"]
-  list.filter(terms, list.contains(fixture_names, _))
+  codebase_graph.defs_by_kind(entries, "term")
+  |> list.filter(list.contains(fixture_names, _))
   |> should.equal(["repeat", "alpha", "zeta", "target"])
 }
 
@@ -122,8 +160,8 @@ pub fn load_file_and_eval_source_agree_on_mixed_terms_test() {
   let assert Ok(#(value, evaluated)) =
     mcp_session.eval_source(mcp_session.boot(), source)
   let _ = simplifile.delete(path)
-  mcp_session.defs_by_kind(loaded, "term")
-  |> should.equal(mcp_session.defs_by_kind(evaluated, "term"))
+  graph_result(loaded, "defs_by_kind", "kind", "term")
+  |> should.equal(graph_result(evaluated, "defs_by_kind", "kind", "term"))
   value |> should.equal("8")
 }
 
