@@ -117,7 +117,11 @@ pub fn report_with_policy(
   policy: trust.TrustPolicy,
 ) -> String {
   case evidence.snapshot(adapter) {
-    Error(_) -> "cannot read evidence for " <> subject
+    Error(error) ->
+      "cannot read evidence for "
+      <> subject
+      <> ": "
+      <> storage.describe_error(error)
     Ok(snapshot) -> report_snapshot(snapshot, subject, policy)
   }
 }

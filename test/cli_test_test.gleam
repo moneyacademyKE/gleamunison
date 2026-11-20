@@ -68,3 +68,16 @@ pub fn failed_evidence_write_is_not_a_successful_run_test() {
   let assert Error(message) = cli_test.run_file(suite_path, broken)
   string.contains(message, "cannot attach evidence") |> should.be_true
 }
+
+pub fn evidence_reports_snapshot_storage_failure_test() {
+  let adapter =
+    storage.StorageAdapter(
+      insert: fn(_, _) { Error(storage.IoError("unused")) },
+      lookup: fn(_) { Error(storage.IoError("unused")) },
+      delete: fn(_) { Error(storage.IoError("unused")) },
+      list_refs: fn() { Error(storage.IoError("disk full")) },
+      close: fn() { Ok(Nil) },
+    )
+  let report = cli_evidence.report(adapter, "subject")
+  report |> string.contains("io error: disk full") |> should.be_true
+}
