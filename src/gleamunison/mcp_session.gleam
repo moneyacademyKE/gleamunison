@@ -124,17 +124,28 @@ pub fn load_file(
   case simplifile.read(path) {
     Error(_) -> Error("cannot read file: " <> path)
     Ok(content) -> {
-      let tokens = lexer.tokenize(content)
-      case verify.parse_all_sexprs(tokens, []) {
-        Error(e) -> Error("parse error in " <> path <> ": " <> e.message)
-        Ok(exprs) ->
-          case verify.terms_from_sexprs(exprs, []) {
-            Error(e) -> Error("sexpr error in " <> path <> ": " <> e.message)
-            Ok(terms) -> eval_terms(state, terms)
-          }
-      }
+      use terms <- result.try(parse_terms(
+        content,
+        "parse error in " <> path <> ": ",
+        "sexpr error in " <> path <> ": ",
+      ))
+      eval_terms(state, terms)
     }
   }
+}
+
+fn parse_terms(
+  source: String,
+  parse_prefix: String,
+  sexpr_prefix: String,
+) -> Result(List(elab_types.SurfaceTerm), String) {
+  let tokens = lexer.tokenize(source)
+  use exprs <- result.try(
+    verify.parse_all_sexprs(tokens, [])
+    |> result.map_error(fn(e) { parse_prefix <> e.message }),
+  )
+  verify.terms_from_sexprs(exprs, [])
+  |> result.map_error(fn(e) { sexpr_prefix <> e.message })
 }
 
 /// Every name the session can resolve: the baseline plus whatever a define bound.
@@ -234,15 +245,7 @@ pub fn eval_source(
   state: SessionState,
   source: String,
 ) -> Result(#(String, SessionState), String) {
-  let tokens = lexer.tokenize(source)
-  use exprs <- result.try(
-    verify.parse_all_sexprs(tokens, [])
-    |> result.map_error(fn(e) { "parse error: " <> e.message }),
-  )
-  use terms <- result.try(
-    verify.terms_from_sexprs(exprs, [])
-    |> result.map_error(fn(e) { "sexpr error: " <> e.message }),
-  )
+  use terms <- result.try(parse_terms(source, "parse error: ", "sexpr error: "))
   eval_terms_collecting(state, terms, "")
 }
 
