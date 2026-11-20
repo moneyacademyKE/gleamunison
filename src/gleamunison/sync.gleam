@@ -6,6 +6,7 @@ import gleam/string
 import gleamunison/codebase.{type Codebase}
 import gleamunison/evidence
 import gleamunison/identity.{type DefinitionRef, ref_hex}
+import gleamunison/storage
 import gleamunison/sync_types.{
   type PeerId, type SyncError, ConnectionFailed, HashConflict, PeerId,
   TransferFailed, sync_connect, sync_receive_diff, sync_request_defs,
@@ -62,20 +63,31 @@ pub fn accept_chunk(
     Ok(Some(existing)) ->
       case existing == bytes {
         // idempotent: same content-addressed content
-        True ->
-          codebase.insert_raw_checked(codebase, ref, bytes)
-          |> result.map_error(fn(_) {
-            TransferFailed(peer, "content admission failed")
-          })
+        True -> insert_checked(peer, codebase, ref, bytes)
         False -> Error(HashConflict(peer, ref, existing, bytes))
       }
-    Ok(_) ->
-      codebase.insert_raw_checked(codebase, ref, bytes)
-      |> result.map_error(fn(_) {
-        TransferFailed(peer, "content admission failed")
-      })
-    Error(_) -> Error(TransferFailed(peer, "storage lookup failed"))
+    Ok(_) -> insert_checked(peer, codebase, ref, bytes)
+    Error(error) ->
+      Error(TransferFailed(
+        peer,
+        "storage lookup failed: " <> storage.describe_error(error),
+      ))
   }
+}
+
+fn insert_checked(
+  peer: PeerId,
+  codebase: Codebase,
+  ref: DefinitionRef,
+  bytes: BitArray,
+) -> Result(Codebase, SyncError) {
+  codebase.insert_raw_checked(codebase, ref, bytes)
+  |> result.map_error(fn(error) {
+    TransferFailed(
+      peer,
+      "content admission failed: " <> codebase.describe_insert_error(error),
+    )
+  })
 }
 
 /// Fetch exactly the given refs from an already-connected peer:
