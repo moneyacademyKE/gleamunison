@@ -14,12 +14,11 @@ import gleam/result
 import gleam/string
 import gleamunison/cli_lifecycle
 import gleamunison/cli_result
+import gleamunison/cli_store
 import gleamunison/identity.{short_hash_hex}
 import gleamunison/publication
 import gleamunison/publication_index
-import gleamunison/storage
 import gleamunison/verify
-import simplifile
 
 const publish_branch = "main"
 
@@ -49,62 +48,70 @@ fn publish_with_store(
 ) -> Nil {
   let store_path = cli_lifecycle.store_path(context)
   let manifest_path = cli_lifecycle.manifest_path(context)
-  let _ = simplifile.create_directory_all(cli_lifecycle.root_dir(context))
-  case storage.dets(store_path) {
-    Error(e) ->
-      fail("publish: cannot open store: " <> storage.describe_error(e))
-    Ok(adapter) ->
-      case verify.load_defs_file_scoped(path) {
-        Error(err) -> {
-          let _ = adapter.close()
-          fail("publish: " <> err)
+  let outcome =
+    cli_store.with_dets_mapped(
+      store_path,
+      fn(adapter) {
+        use #(cache, defs, file_names) <- result.try(
+          verify.load_defs_file_scoped(path)
+          |> result.map_error(fn(err) { "publish: " <> err }),
+        )
+        let term_names = publication.term_names(defs, file_names)
+        use selected <- result.try(
+          publication.subjects(term_names, defs, cache)
+          |> result.map_error(fn(err) { "publish: " <> err }),
+        )
+        case
+          publication.admit(
+            adapter,
+            cli_lifecycle.root_dir(context),
+            publish_branch,
+            selected,
+          )
+        {
+          Error(publication.MissingEvidence(missing)) ->
+            Error(refusal_message(path, missing))
+          Error(publication.Failed(reason)) -> Error("publish: " <> reason)
+          Ok(_) -> Ok(selected)
         }
-        Ok(#(cache, defs, file_names)) -> {
-          let term_names = publication.term_names(defs, file_names)
-          case publication.subjects(term_names, defs, cache) {
-            Error(err) -> {
-              let _ = adapter.close()
-              fail("publish: " <> err)
-            }
-            Ok(selected) -> {
-              let decision =
-                publication.admit(
-                  adapter,
-                  cli_lifecycle.root_dir(context),
-                  publish_branch,
-                  selected,
-                )
-              case adapter.close() {
-                Error(e) ->
-                  fail(
-                    "publish: cannot close store: " <> storage.describe_error(e),
-                  )
-                Ok(_) -> Nil
-              }
-              case decision {
-                Error(publication.MissingEvidence(missing)) ->
-                  fail(refusal_message(path, missing))
-                Error(publication.Failed(reason)) -> fail("publish: " <> reason)
-                Ok(_) -> {
-                  write_manifest(manifest_path, selected)
-                  list.each(selected, fn(subject) {
-                    io.println(
-                      "published: "
-                      <> subject.name
-                      <> "  #"
-                      <> short_hash_hex(subject.content_ref),
-                    )
-                  })
-                  io.println(
-                    "publish: "
-                    <> int.to_string(list.length(selected))
-                    <> " definitions admitted by evidence",
-                  )
-                }
-              }
-            }
-          }
-        }
+      },
+      fn(message) { publish_store_error(store_path, message) },
+    )
+  case outcome {
+    Error(reason) -> fail(reason)
+    Ok(selected) -> {
+      write_manifest(manifest_path, selected)
+      list.each(selected, fn(subject) {
+        io.println(
+          "published: "
+          <> subject.name
+          <> "  #"
+          <> short_hash_hex(subject.content_ref),
+        )
+      })
+      io.println(
+        "publish: "
+        <> int.to_string(list.length(selected))
+        <> " definitions admitted by evidence",
+      )
+    }
+  }
+}
+
+fn publish_store_error(store_path: String, message: String) -> String {
+  let open_prefix = "cannot open store at " <> store_path <> ": "
+  case string.starts_with(message, "publish: ") {
+    True -> message
+    False ->
+      case string.starts_with(message, open_prefix) {
+        True ->
+          "publish: cannot open store: "
+          <> string.slice(
+            message,
+            string.length(open_prefix),
+            string.length(message),
+          )
+        False -> "publish: " <> message
       }
   }
 }
