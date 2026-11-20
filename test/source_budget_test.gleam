@@ -16,6 +16,11 @@ import gleamunison/verify
 import gleeunit/should
 import simplifile
 
+fn boot() -> mcp_session.SessionState {
+  let assert Ok(state) = mcp_session.boot()
+  state
+}
+
 fn deep_source() -> String {
   string.repeat("(lam x ", 5000) <> "1" <> string.repeat(")", 5000)
 }
@@ -146,14 +151,14 @@ pub fn datalog_script_output_excludes_engine_definitions_test() {
 /// `/eval?expr=(+ 1 2)` answered "undefined variable `+`". A define also only
 /// recorded source text. One live session owns both.
 pub fn session_define_then_eval_sees_the_name_test() {
-  let state = mcp_session.boot()
+  let state = boot()
   let assert Ok(#("foo", state)) = mcp_session.define_source(state, "foo", "42")
   let assert Ok(#(value, _)) = mcp_session.eval_source(state, "(+ foo 1)")
   value |> should.equal("43")
 }
 
 pub fn session_eval_has_the_baseline_environment_test() {
-  let state = mcp_session.boot()
+  let state = boot()
   let assert Ok(#(value, _)) = mcp_session.eval_source(state, "(+ 1 2)")
   value |> should.equal("3")
 }
@@ -163,7 +168,7 @@ pub fn session_eval_has_the_baseline_environment_test() {
 /// builtin's definition, which nothing can resolve. The name ref is what the
 /// elaborator emits, so that is what a caller gets.
 pub fn find_reports_a_reference_that_resolves_test() {
-  let state = mcp_session.boot()
+  let state = boot()
   let hits = mcp_session.search(state, "list-map")
   let assert [hit, ..] = hits
   let identity.Ref(name_hash) = repl_eval.ref_for_name("list-map")

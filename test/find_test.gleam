@@ -13,6 +13,11 @@ import gleeunit/should
 import simplifile
 import test_ffi.{without_active_storage}
 
+fn boot() -> mcp_session.SessionState {
+  let assert Ok(state) = mcp_session.boot()
+  state
+}
+
 pub fn find_boots_from_the_selected_durable_branch_test() {
   let dir = "/tmp/gleamunison-find-cli-test"
   let path = dir <> "/store.dets"
@@ -56,21 +61,21 @@ pub fn find_boots_from_the_selected_durable_branch_test() {
 }
 
 pub fn find_bootstrap_definition_by_name_test() {
-  let state = mcp_session.boot()
+  let state = boot()
   let hits = mcp_session.search(state, "add")
   let names = list.map(hits, fn(h) { h.name })
   list.contains(names, "add") |> should.be_true
 }
 
 pub fn find_ranks_name_matches_first_test() {
-  let state = mcp_session.boot()
+  let state = boot()
   let hits = mcp_session.search(state, "add")
   let assert [first, ..] = hits
   first.name |> should.equal("add")
 }
 
 pub fn find_hit_carries_kind_and_ref_test() {
-  let state = mcp_session.boot()
+  let state = boot()
   let hits = mcp_session.search(state, "add")
   let assert [first, ..] = hits
   first.kind |> should.equal("term")
@@ -78,6 +83,6 @@ pub fn find_hit_carries_kind_and_ref_test() {
 }
 
 pub fn find_no_match_is_empty_test() {
-  let state = mcp_session.boot()
+  let state = boot()
   mcp_session.search(state, "zzz-no-such-def-zzz") |> should.equal([])
 }

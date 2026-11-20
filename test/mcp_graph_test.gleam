@@ -8,6 +8,11 @@ import gleamunison/mcp_session
 import gleeunit/should
 import simplifile
 
+fn boot() -> mcp_session.SessionState {
+  let assert Ok(state) = mcp_session.boot()
+  state
+}
+
 @external(erlang, "gleamunison_graph_probe", "index_eval_calls")
 fn count_index_evaluations(query: fn() -> a) -> #(a, Int)
 
@@ -20,7 +25,7 @@ fn test_state() -> mcp_session.SessionState {
 (define inc2 (lam y (inc y)))
 "
   let assert Ok(Nil) = simplifile.write(path, src)
-  let assert Ok(state) = mcp_session.load_file(mcp_session.boot(), path)
+  let assert Ok(state) = mcp_session.load_file(boot(), path)
   let _ = simplifile.delete(path)
   state
 }
@@ -156,9 +161,8 @@ pub fn load_file_and_eval_source_agree_on_mixed_terms_test() {
 "
   let path = "/tmp/mcp-session-shared-step.lisp"
   let assert Ok(Nil) = simplifile.write(path, source)
-  let assert Ok(loaded) = mcp_session.load_file(mcp_session.boot(), path)
-  let assert Ok(#(value, evaluated)) =
-    mcp_session.eval_source(mcp_session.boot(), source)
+  let assert Ok(loaded) = mcp_session.load_file(boot(), path)
+  let assert Ok(#(value, evaluated)) = mcp_session.eval_source(boot(), source)
   let _ = simplifile.delete(path)
   graph_result(loaded, "defs_by_kind", "kind", "term")
   |> should.equal(graph_result(evaluated, "defs_by_kind", "kind", "term"))
@@ -167,6 +171,6 @@ pub fn load_file_and_eval_source_agree_on_mixed_terms_test() {
 
 pub fn eval_source_keeps_define_error_prefix_test() {
   let assert Error(err) =
-    mcp_session.eval_source(mcp_session.boot(), "(define broken missing)")
+    mcp_session.eval_source(boot(), "(define broken missing)")
   string.starts_with(err, "define broken: ") |> should.be_true
 }

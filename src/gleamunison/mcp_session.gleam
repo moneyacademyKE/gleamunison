@@ -48,7 +48,7 @@ pub fn from_store(
   adapter: storage.StorageAdapter,
   branch: String,
 ) -> Result(SessionState, String) {
-  let base = boot()
+  use base <- result.try(boot())
   use #(stored, selection) <- result.try(agent_read_model.load(adapter, branch))
   let entries = unique_entries(list.append(stored, base.entries))
   Ok(SessionState(
@@ -60,14 +60,16 @@ pub fn from_store(
 }
 
 /// Fresh scratch-only session: bootstrap definitions, no ambient store.
-pub fn boot() -> SessionState {
-  let assert Ok(#(cache, defs)) =
-    repl_eval.bootstrap_defs(verify.get_init_defs(), empty_cache())
+pub fn boot() -> Result(SessionState, String) {
+  use #(cache, defs) <- result.try(repl_eval.bootstrap_defs(
+    verify.get_init_defs(),
+    empty_cache(),
+  ))
   let entries =
     list.map(defs, fn(pair) {
       agent_read_model.Source(pair.0, pair.1, agent_read_model.Bootstrap)
     })
-  SessionState(cache, defs, entries, None)
+  Ok(SessionState(cache, defs, entries, None))
 }
 
 /// Explicit scratch view for the REPL and isolated tests.

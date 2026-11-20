@@ -18,6 +18,11 @@ import gleeunit/should
 import run_support
 import simplifile
 
+fn boot() -> mcp_session.SessionState {
+  let assert Ok(state) = mcp_session.boot()
+  state
+}
+
 pub fn mcp_content_ref_is_distinct_from_name_ref_and_runs_test() {
   let path = "/tmp/mcp_content_ref_roundtrip.lisp"
   let name = "mcp-forty-two"
@@ -34,7 +39,7 @@ pub fn mcp_content_ref_is_distinct_from_name_ref_and_runs_test() {
     Ref(hash) -> hash_to_debug_string(hash)
   }
 
-  let assert Ok(state) = mcp_session.load_file(mcp_session.boot(), path)
+  let assert Ok(state) = mcp_session.load_file(boot(), path)
   let body =
     "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"get_definition\",\"arguments\":{\"name\":\""
     <> name
