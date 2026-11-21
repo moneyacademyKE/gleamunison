@@ -6,12 +6,8 @@ import gleamunison/elab_types.{SInt, SList, SVar, SurfaceTermDef}
 import gleamunison/mcp
 import gleamunison/mcp_session
 import gleeunit/should
+import mcp_session_support.{boot}
 import simplifile
-
-fn boot() -> mcp_session.SessionState {
-  let assert Ok(state) = mcp_session.boot()
-  state
-}
 
 @external(erlang, "gleamunison_graph_probe", "index_eval_calls")
 fn count_index_evaluations(query: fn() -> a) -> #(a, Int)

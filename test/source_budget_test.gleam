@@ -14,12 +14,8 @@ import gleamunison/source_budget
 import gleamunison/types
 import gleamunison/verify
 import gleeunit/should
+import mcp_session_support.{boot}
 import simplifile
-
-fn boot() -> mcp_session.SessionState {
-  let assert Ok(state) = mcp_session.boot()
-  state
-}
 
 fn deep_source() -> String {
   string.repeat("(lam x ", 5000) <> "1" <> string.repeat(")", 5000)

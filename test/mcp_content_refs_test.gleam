@@ -15,13 +15,9 @@ import gleamunison/test_runner
 import gleamunison/types.{empty_cache}
 import gleamunison/verify
 import gleeunit/should
+import mcp_session_support.{boot}
 import run_support
 import simplifile
-
-fn boot() -> mcp_session.SessionState {
-  let assert Ok(state) = mcp_session.boot()
-  state
-}
 
 pub fn mcp_content_ref_is_distinct_from_name_ref_and_runs_test() {
   let path = "/tmp/mcp_content_ref_roundtrip.lisp"

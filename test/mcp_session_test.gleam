@@ -4,12 +4,8 @@ import gleamunison/mcp
 import gleamunison/mcp_session
 import gleamunison/version
 import gleeunit/should
+import mcp_session_support.{boot}
 import simplifile
-
-fn boot() -> mcp_session.SessionState {
-  let assert Ok(state) = mcp_session.boot()
-  state
-}
 
 pub fn boot_lists_bootstrap_definitions_test() {
   let state = boot()

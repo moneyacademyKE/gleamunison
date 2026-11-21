@@ -10,13 +10,9 @@ import gleamunison/mcp_session
 import gleamunison/namespace
 import gleamunison/storage
 import gleeunit/should
+import mcp_session_support.{boot}
 import simplifile
 import test_ffi.{without_active_storage}
-
-fn boot() -> mcp_session.SessionState {
-  let assert Ok(state) = mcp_session.boot()
-  state
-}
 
 pub fn find_boots_from_the_selected_durable_branch_test() {
   let dir = "/tmp/gleamunison-find-cli-test"
