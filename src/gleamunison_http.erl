@@ -1,6 +1,6 @@
 -module(gleamunison_http).
 -behaviour(gen_server).
--export([start_link/1, start_server/1, stop_server/0, drain/1, init/1, handle_call/3,
+-export([start_link/1, start_server/1, start_server_result/1, stop_server/0, drain/1, init/1, handle_call/3,
          handle_cast/2, handle_info/2, terminate/2, worker_count/1, ensure_storage/0]).
 
 -define(MAX_BODY_BYTES, 1048576).
@@ -22,6 +22,14 @@ start_server(Port) when is_integer(Port) ->
                 {error, Reason} -> {error, Reason}
             end;
         {error, Reason} -> {error, Reason}
+    end.
+
+start_server_result(Port) when is_integer(Port) ->
+    case start_server(Port) of
+        ok -> {ok, nil};
+        {error, {storage_error, Message}} when is_binary(Message) ->
+            {error, Message};
+        {error, Reason} -> {error, iolist_to_binary(io_lib:format("~p", [Reason]))}
     end.
 
 %% One node, one store. This used to open a fresh in-memory ETS table, which

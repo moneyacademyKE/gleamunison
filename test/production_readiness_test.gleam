@@ -14,6 +14,9 @@ fn http_fixture(mode: Int, path: String) -> Result(#(Int, String), String)
 @external(erlang, "gleamunison_health_test", "invalid_store_refusal_fixture")
 fn invalid_store_refusal_fixture() -> Bool
 
+@external(erlang, "gleamunison_health_test", "http_wrapper_refusal_fixture")
+fn http_wrapper_refusal_fixture() -> Bool
+
 @external(erlang, "gleamunison_health_test", "session_failure_fixture")
 fn session_failure_fixture() -> Bool
 
@@ -121,6 +124,10 @@ pub fn liveness_is_independent_of_readiness_test() {
 
 pub fn unopenable_dets_refuses_startup_test() {
   invalid_store_refusal_fixture() |> should.be_true
+}
+
+pub fn http_wrapper_surfaces_startup_refusal_test() {
+  http_wrapper_refusal_fixture() |> should.be_true
 }
 
 pub fn stopped_session_is_not_an_empty_catalog_test() {
