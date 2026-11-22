@@ -186,6 +186,18 @@ pub fn completion_json(c: Completion) -> BitArray {
   )
 }
 
+/// Decode the house completion shape and preserve the CLI/ambient error contract.
+pub fn decode_completion(bin: BitArray) -> Result(Completion, String) {
+  case json.decode(bin) {
+    Error(_) -> Error("llm: undecodable completion payload")
+    Ok(dyn) ->
+      case decode.run(dyn, completion_decoder()) {
+        Ok(c) -> Ok(c)
+        Error(_) -> Error("llm: completion shape mismatch")
+      }
+  }
+}
+
 /// Decoder for the house completion shape — what completion_json emits and
 /// mocks return. Provider wire bodies go through parse_response instead.
 pub fn completion_decoder() -> decode.Decoder(Completion) {

@@ -8,12 +8,10 @@
 
 import gleam/bit_array
 import gleam/dynamic.{type Dynamic}
-import gleam/dynamic/decode
 import gleam/int
 import gleamunison/cli_llm
 import gleamunison/dynamic_ffi.{from_dynamic, to_dynamic}
 import gleamunison/effects.{type OpHandler}
-import gleamunison/json
 import gleamunison/llm_types.{type Completion, type Provider, Message, User}
 import gleamunison/llm_wire
 
@@ -50,16 +48,8 @@ pub fn complete_with(
   let result: Result(BitArray, BitArray) =
     from_dynamic(handler([arg], identity))
   case result {
-    Error(e) -> Error("llm: " <> unwrap_bit(e))
-    Ok(bin) ->
-      case json.decode(bin) {
-        Error(_) -> Error("llm: undecodable completion payload")
-        Ok(dyn) ->
-          case decode.run(dyn, completion_decoder()) {
-            Ok(c) -> Ok(c)
-            Error(_) -> Error("llm: completion shape mismatch")
-          }
-      }
+    Error(e) -> Error("llm: " <> llm_wire.unwrap_bit(e))
+    Ok(bin) -> llm_wire.decode_completion(bin)
   }
 }
 
@@ -95,19 +85,6 @@ fn identity(d: Dynamic) -> Dynamic {
   d
 }
 
-fn completion_decoder() -> decode.Decoder(Completion) {
-  use content <- decode.field("content", decode.string)
-  use model <- decode.field("model", decode.string)
-  use input_tokens <- decode.field("input_tokens", decode.int)
-  use output_tokens <- decode.field("output_tokens", decode.int)
-  decode.success(llm_types.Completion(
-    content,
-    model,
-    input_tokens,
-    output_tokens,
-  ))
-}
-
 fn format_result(r: Result(Completion, String)) -> String {
   case r {
     Error(msg) -> msg
@@ -125,11 +102,4 @@ fn format_result(r: Result(Completion, String)) -> String {
 
 fn int_to_string(n: Int) -> String {
   int.to_string(n)
-}
-
-fn unwrap_bit(b: BitArray) -> String {
-  case bit_array.to_string(b) {
-    Ok(s) -> s
-    Error(_) -> "<non-utf8>"
-  }
 }

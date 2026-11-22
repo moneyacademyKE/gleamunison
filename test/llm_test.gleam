@@ -105,6 +105,15 @@ pub fn parse_error_status_is_http_error_test() {
   let assert llm_types.HttpError(429, _) = err
 }
 
+pub fn completion_decode_errors_are_owned_by_wire_test() {
+  let assert Error(json_error) =
+    llm_wire.decode_completion(bit_array.from_string("not json"))
+  let assert True = json_error == "llm: undecodable completion payload"
+  let assert Error(shape_error) =
+    llm_wire.decode_completion(bit_array.from_string("{}"))
+  let assert True = shape_error == "llm: completion shape mismatch"
+}
+
 pub fn mock_handler_returns_fixed_completion_test() {
   let expected = Completion("canned", "mock-model", 1, 1)
   let handler = llm_mock.mock_handler(expected)

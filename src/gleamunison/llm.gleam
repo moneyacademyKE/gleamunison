@@ -79,23 +79,8 @@ fn complete_env_with(
           ),
         )
       let completion = case result {
-        Error(e) ->
-          Error(
-            "llm: "
-            <> case bit_array.to_string(e) {
-              Ok(s) -> s
-              Error(_) -> "<non-utf8>"
-            },
-          )
-        Ok(bin) ->
-          case json.decode(bin) {
-            Error(_) -> Error("llm: undecodable completion payload")
-            Ok(dyn) ->
-              case decode.run(dyn, llm_wire.completion_decoder()) {
-                Ok(c) -> Ok(c)
-                Error(_) -> Error("llm: completion shape mismatch")
-              }
-          }
+        Error(e) -> Error("llm: " <> llm_wire.unwrap_bit(e))
+        Ok(bin) -> llm_wire.decode_completion(bin)
       }
       // Release the concurrency slot exactly once, then meter and report.
       use Nil <- result.try(llm_settlement.release(name))
