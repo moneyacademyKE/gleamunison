@@ -27,8 +27,7 @@ start_server(Port) when is_integer(Port) ->
 start_server_result(Port) when is_integer(Port) ->
     case start_server(Port) of
         ok -> {ok, nil};
-        {error, {storage_error, Message}} when is_binary(Message) ->
-            {error, Message};
+        {error, Reason} when is_binary(Reason) -> {error, Reason};
         {error, Reason} -> {error, iolist_to_binary(io_lib:format("~p", [Reason]))}
     end.
 
@@ -44,20 +43,8 @@ ensure_storage() ->
     end.
 
 open_store() ->
-    case try gleamunison@cli_lifecycle:resolve_store_path() of
-        Result -> Result
-    catch
-        _:_ -> {error, <<"store path unavailable">>}
-    end of
-        {ok, Path} ->
-            _ = filelib:ensure_dir(binary_to_list(Path)),
-            case gleamunison_storage:dets_new(Path) of
-                {ok, _} -> ok;
-                {error, Reason} -> {error, Reason}
-            end;
-        %% A configured DETS store that cannot be opened is not a reason to
-        %% silently run on volatile ETS. Refuse to start so readiness and
-        %% operators see the real storage error instead of a healthy lie.
+    case gleamunison@active_storage:active_or_open() of
+        {ok, _Adapter} -> ok;
         {error, Reason} -> {error, Reason}
     end.
 

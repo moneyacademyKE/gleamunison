@@ -1,6 +1,7 @@
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
+import gleam/string
 import gleamunison/identity.{
   type DefinitionRef, Ref, hash_from_bytes, hash_to_bytes,
 }
@@ -139,6 +140,17 @@ fn ffi_mnesia_close(tab: BitArray) -> Result(Nil, StorageError)
 
 @external(erlang, "gleamunison_cas", "verify")
 fn ffi_verify_content(ref: BitArray, bytes: BitArray) -> Result(Nil, String)
+
+pub fn directory_of(path: String) -> String {
+  case list.reverse(string.split(path, "/")) {
+    [_, ..reversed_parent] ->
+      case list.reverse(reversed_parent) |> string.join("/") {
+        "" -> "/"
+        dir -> dir
+      }
+    [] -> "."
+  }
+}
 
 pub fn verify_content(
   ref: DefinitionRef,

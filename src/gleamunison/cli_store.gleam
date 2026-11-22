@@ -1,9 +1,7 @@
 //// A CLI owns its store handle: errors are data, and every completed
 //// action closes before its result reaches the process-exit boundary.
 
-import gleam/list
 import gleam/result
-import gleam/string
 import gleamunison/storage
 import simplifile
 
@@ -25,7 +23,7 @@ pub fn with_dets_mapped(
   on_store_error: fn(String) -> e,
 ) -> Result(a, e) {
   use _ <- result.try(
-    simplifile.create_directory_all(directory_of(path))
+    simplifile.create_directory_all(storage.directory_of(path))
     |> result.map_error(fn(e) {
       on_store_error(
         "cannot create store directory: " <> simplifile.describe_error(e),
@@ -49,19 +47,5 @@ pub fn with_dets_mapped(
         "cannot close store: " <> storage.describe_error(reason),
       ))
     Ok(value), Ok(_) -> Ok(value)
-  }
-}
-
-/// The directory a store file lives in, derived from the path so an overridden
-/// store does not also create the default `.gleamunison` in the working
-/// directory. A bare filename lives in the current directory.
-fn directory_of(path: String) -> String {
-  case list.reverse(string.split(path, "/")) {
-    [_, ..reversed_parent] ->
-      case list.reverse(reversed_parent) |> string.join("/") {
-        "" -> "/"
-        dir -> dir
-      }
-    [] -> "."
   }
 }
