@@ -39,7 +39,8 @@ pub fn signed_report_uses_explicit_trust_policy_test() {
   |> should.be_true
   // The fixtures helper is unsigned by construction, and it says so in the
   // policy line rather than implying a signature was checked.
-  let fixture_report = cli_evidence.report(adapter, subject)
+  let fixture_report =
+    cli_evidence.report_with_policy(adapter, subject, trust.FixturesOnly)
   fixture_report
   |> string.contains("policy: fixtures-only: signatures are not checked")
   |> should.be_true

@@ -46,7 +46,8 @@ pub fn evidence_lists_attestations_test() {
   let assert Ok(#(_results, attachments)) =
     cli_test.run_file(suite_path, adapter)
   let assert [#(subject_hex, _)] = attachments
-  let report = cli_evidence.report(adapter, subject_hex)
+  let report =
+    cli_evidence.report_with_policy(adapter, subject_hex, trust.FixturesOnly)
   string.contains(report, "test") |> should.be_true
   string.contains(report, "pass") |> should.be_true
 }
@@ -54,7 +55,8 @@ pub fn evidence_lists_attestations_test() {
 /// A hash with no attestations says so plainly.
 pub fn evidence_reports_absence_test() {
   let adapter = storage.inmemory()
-  let report = cli_evidence.report(adapter, "deadbeef")
+  let report =
+    cli_evidence.report_with_policy(adapter, "deadbeef", trust.FixturesOnly)
   string.contains(report, "no evidence") |> should.be_true
 }
 
@@ -78,6 +80,7 @@ pub fn evidence_reports_snapshot_storage_failure_test() {
       list_refs: fn() { Error(storage.IoError("disk full")) },
       close: fn() { Ok(Nil) },
     )
-  let report = cli_evidence.report(adapter, "subject")
+  let report =
+    cli_evidence.report_with_policy(adapter, "subject", trust.FixturesOnly)
   report |> string.contains("io error: disk full") |> should.be_true
 }
