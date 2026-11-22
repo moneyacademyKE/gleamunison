@@ -5,12 +5,12 @@ import gleam/result
 import gleam/string
 import gleamunison/ast
 import gleamunison/bootstraps
-import gleamunison/compile.{compile_definition, module_name_for}
+import gleamunison/compile.{compile_definition}
 import gleamunison/elab_types.{
   type SurfaceDef, type SurfaceTerm, SurfaceTermDef, SurfaceUnit,
 }
 import gleamunison/elaborate as elab
-import gleamunison/identity.{type DefinitionRef}
+import gleamunison/identity.{type DefinitionRef, runtime_module_name}
 import gleamunison/loader_ffi.{eval_module, load_binary, unload_binary}
 import gleamunison/types.{type TypeCache, CTTerm, TypeCache}
 
@@ -147,7 +147,7 @@ fn compile_def_module(
   case elaborate_keyed_unit(expr_ref, expr_ref, defs, cache, prev_defs) {
     Error(err) -> Error(err)
     Ok(#(def, next_cache)) -> {
-      let mod_name = module_name_for(expr_ref)
+      let mod_name = runtime_module_name(expr_ref)
       case compile_and_load(mod_name, def, expr_ref) {
         Error(err) -> Error(err)
         Ok(_) ->
@@ -204,7 +204,7 @@ pub fn handle_define(
   {
     Error(err) -> Error(err)
     Ok(#(def, next_cache)) -> {
-      let mod_name = module_name_for(name_ref)
+      let mod_name = runtime_module_name(name_ref)
       case compile_and_load(mod_name, def, name_ref) {
         Error(err) -> Error(err)
         Ok(_) -> Ok(#(next_cache, defs))
@@ -235,7 +235,7 @@ pub fn bootstrap_defs(
           curr_cache,
           curr_defs,
         ))
-        let mod_name = module_name_for(name_ref)
+        let mod_name = runtime_module_name(name_ref)
         use _ <- result.try(
           compile_and_load(mod_name, def, name_ref)
           |> result.map_error(fn(err) {

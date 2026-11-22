@@ -1,6 +1,8 @@
 import gleamunison/ast.{Apply, Int, Lambda, RefTo, TermDef}
 import gleamunison/compile
-import gleamunison/identity.{Local, Ref, hash_bytes, hash_from_bytes}
+import gleamunison/identity.{
+  Local, Ref, hash_bytes, hash_from_bytes, runtime_module_name,
+}
 import gleamunison/loader_ffi
 import gleeunit/should
 
@@ -9,7 +11,7 @@ pub fn stored_definition_wins_over_legacy_jet_hash_test() {
   // not registry membership, must determine the module's behavior.
   let bytes = <<0:224, 123:32>>
   let stored_ref = Ref(hash_from_bytes(bytes))
-  let stored_mod = compile.module_name_for(stored_ref)
+  let stored_mod = runtime_module_name(stored_ref)
   let stored_def =
     TermDef(
       term: Lambda(binder: Local(0), body: Int(42)),
@@ -26,7 +28,7 @@ pub fn stored_definition_wins_over_legacy_jet_hash_test() {
   let assert Ok(Nil) = loader_ffi.load_binary(stored_mod, stored_beam)
 
   let caller_ref = Ref(hash_bytes(<<"caller_of_stored_definition">>))
-  let caller_mod = compile.module_name_for(caller_ref)
+  let caller_mod = runtime_module_name(caller_ref)
   let caller_term = Apply(function: RefTo(stored_ref), arg: Int(10))
   let caller_def = TermDef(term: caller_term, typ: ast.Builtin(ast.IntType))
   let assert Ok(caller_beam) =

@@ -16,17 +16,13 @@ fn ffi_compile_source(source: String) -> Result(BitArray, String)
 @external(erlang, "gleamunison_ffi", "binary_to_erl_literal")
 fn ffi_binary_to_erl_literal(b: BitArray) -> String
 
-pub fn module_name_for(ref: DefinitionRef) -> String {
-  runtime_module_name(ref)
-}
-
 fn emit_term(t: ast.Term) -> String {
   case t {
     ast.Located(inner, _) -> emit_term(inner)
     ast.Int(n) -> int.to_string(n)
     ast.Float(f) -> float.to_string(f)
     ast.Text(b) -> ffi_binary_to_erl_literal(b)
-    ast.RefTo(ref) -> "'" <> module_name_for(ref) <> "':'$eval'()"
+    ast.RefTo(ref) -> "'" <> runtime_module_name(ref) <> "':'$eval'()"
     ast.LocalVarRef(Local(i)) -> "V" <> int.to_string(i)
     ast.Apply(function: f, arg: a) ->
       "erlang:apply(" <> emit_term(f) <> ", [" <> emit_term(a) <> "])"
@@ -60,7 +56,7 @@ fn emit_term(t: ast.Term) -> String {
     ast.List(ts) -> "[" <> string.join(list.map(ts, emit_term), ", ") <> "]"
     ast.Do(ability:, operation: Local(op_i), args:) ->
       "gleamunison_effects:do_op('"
-      <> module_name_for(ability)
+      <> runtime_module_name(ability)
       <> "', "
       <> int.to_string(op_i)
       <> ", ["
@@ -68,7 +64,7 @@ fn emit_term(t: ast.Term) -> String {
       <> "], fun(R) -> R end)"
     ast.Handle(computation:, handler:, ability:) ->
       "gleamunison_effects:handle_comp({'"
-      <> module_name_for(ability)
+      <> runtime_module_name(ability)
       <> "', "
       <> "fun(Val, Cont) -> erlang:apply(erlang:apply("
       <> emit_term(handler)
@@ -77,7 +73,7 @@ fn emit_term(t: ast.Term) -> String {
       <> " end)"
     ast.Construct(ctor_ref:, args:) ->
       "{"
-      <> module_name_for(ctor_ref)
+      <> runtime_module_name(ctor_ref)
       <> ", "
       <> string.join(list.map(args, emit_term), ", ")
       <> "}"
@@ -105,7 +101,7 @@ fn emit_pattern(p: ast.Pattern) -> String {
       "V" <> int.to_string(b) <> " = " <> emit_pattern(inner)
     ast.PatConstructor(ctor_ref:, args:) ->
       "{"
-      <> module_name_for(ctor_ref)
+      <> runtime_module_name(ctor_ref)
       <> ", "
       <> string.join(list.map(args, emit_pattern), ", ")
       <> "}"
@@ -128,7 +124,7 @@ pub fn compile_definition(
   def: ast.Definition,
   ref: DefinitionRef,
 ) -> Result(BitArray, CompileError) {
-  let m = module_name_for(ref)
+  let m = runtime_module_name(ref)
   let body = case def {
     ast.TermDef(term:, typ: _) -> emit_term(term)
     ast.TypeDef(_) -> "ok"

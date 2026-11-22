@@ -16,7 +16,6 @@ import gleam/list
 import gleam/string
 import gleamunison/bootstraps
 import gleamunison/cli_result
-import gleamunison/compile
 import gleamunison/identity
 import gleamunison/transcript
 import gleamunison/transcript_json
@@ -109,7 +108,7 @@ fn ability_name_for_key(key: String) -> Result(String, String) {
     })
   case
     list.find(abilities, fn(name) {
-      compile.module_name_for(identity.name_ref(name)) == key
+      identity.runtime_module_name(identity.name_ref(name)) == key
     })
   {
     Ok(name) -> Ok(name)

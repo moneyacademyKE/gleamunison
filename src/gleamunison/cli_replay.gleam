@@ -7,7 +7,6 @@
 import gleam/list
 import gleam/result
 import gleamunison/cli_result
-import gleamunison/compile
 import gleamunison/identity
 import gleamunison/transcript
 import gleamunison/transcript_json
@@ -75,6 +74,6 @@ pub fn load_and_compile(path: String, name: String) -> Result(String, String) {
   use #(_cache, defs) <- result.try(verify.load_defs_file(path))
   case list.any(defs, fn(pair) { pair.0 == name }) {
     False -> Error("replay: no definition named " <> name <> " in " <> path)
-    True -> Ok(compile.module_name_for(identity.name_ref(name)))
+    True -> Ok(identity.runtime_module_name(identity.name_ref(name)))
   }
 }

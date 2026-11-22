@@ -7,10 +7,11 @@ import gleam/option.{Some}
 import gleam/string
 import gleamunison/ast
 import gleamunison/codebase
-import gleamunison/compile
 import gleamunison/elab_types
 import gleamunison/elaborate
-import gleamunison/identity.{type DefinitionRef, Local, Ref, hash_bytes}
+import gleamunison/identity.{
+  type DefinitionRef, Local, Ref, hash_bytes, runtime_module_name,
+}
 import gleamunison/loader
 import gleamunison/pipeline
 import gleamunison/repl
@@ -329,8 +330,7 @@ pub fn run_level(lvl: LevelData) -> Nil {
 fn compile_load_eval(def: ast.Definition) -> #(DefinitionRef, String) {
   let ref = Ref(codebase.hash_of_definition(def))
   let assert Ok(beam) = pipeline.compile_only(def, ref)
-  let assert Ok(result) =
-    pipeline.load_and_eval(compile.module_name_for(ref), beam)
+  let assert Ok(result) = pipeline.load_and_eval(runtime_module_name(ref), beam)
   #(ref, result)
 }
 

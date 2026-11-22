@@ -10,10 +10,11 @@ import gleam/list
 import gleam/result
 import gleamunison/ast
 import gleamunison/codebase
-import gleamunison/compile
 import gleamunison/effect_evidence
 import gleamunison/evidence
-import gleamunison/identity.{type DefinitionRef, ref_hex as hex}
+import gleamunison/identity.{
+  type DefinitionRef, ref_hex as hex, runtime_module_name,
+}
 import gleamunison/loader
 import gleamunison/name_snapshot
 import gleamunison/repl_eval
@@ -200,7 +201,7 @@ fn execute(
             names,
           ))
           let _ = ld
-          call_eval_ffi(compile.module_name_for(ref), args)
+          call_eval_ffi(runtime_module_name(ref), args)
           |> result.map_error(fn(reason) { EvaluationFailed(ref, reason) })
         }
       }
@@ -267,7 +268,7 @@ pub fn inspect_function_on_branch(
         |> result.map_error(fn(reason) { LoadFailed(ref, reason) }),
       )
       Ok(FunctionInfo(
-        module: compile.module_name_for(ref),
+        module: runtime_module_name(ref),
         arity: arity_of(typ),
         exports: exports,
       ))

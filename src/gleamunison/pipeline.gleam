@@ -1,11 +1,11 @@
 import gleamunison/ast
-import gleamunison/compile.{compile_definition, module_name_for}
+import gleamunison/compile.{compile_definition}
 import gleamunison/elab_ctx.{type ElabCtx}
 import gleamunison/elab_types.{
   type SurfaceDef, type SurfaceTerm, SurfaceTermDef, SurfaceUnit,
 }
 import gleamunison/elaborate as elab
-import gleamunison/identity.{type DefinitionRef}
+import gleamunison/identity.{type DefinitionRef, runtime_module_name}
 import gleamunison/lexer.{type ParseError}
 import gleamunison/loader_ffi.{eval_module, load_binary, unload_binary}
 import gleamunison/parser
@@ -36,7 +36,7 @@ pub fn compile_only(
   def: ast.Definition,
   ref: DefinitionRef,
 ) -> Result(BitArray, String) {
-  let mod_name = module_name_for(ref)
+  let mod_name = runtime_module_name(ref)
   let _ = unload_binary(mod_name)
   case compile_definition(def, ref) {
     Ok(beam) -> Ok(beam)

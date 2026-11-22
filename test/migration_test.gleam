@@ -1,13 +1,13 @@
 import gleamunison/ast
 import gleamunison/compile
-import gleamunison/identity.{Ref, hash_bytes}
+import gleamunison/identity.{Ref, hash_bytes, runtime_module_name}
 import gleamunison/loader_ffi
 
 pub fn live_process_migration_test() {
   // Define a simple term: Int(42)
   // We'll compile it under a unique ref
   let ref = Ref(hash_bytes(<<"migration_test_ref">>))
-  let mod_name = compile.module_name_for(ref)
+  let mod_name = runtime_module_name(ref)
   let term = ast.Int(42)
   let def = ast.TermDef(term: term, typ: ast.Builtin(ast.IntType))
 

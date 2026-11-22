@@ -2,9 +2,11 @@ import gleam/dict
 import gleam/option
 import gleamunison/ast.{Apply, Int, Lambda, LocalVarRef, TermDef, TypeVar}
 import gleamunison/codebase.{hash_of_definition}
-import gleamunison/compile.{module_name_for}
+import gleamunison/compile
 import gleamunison/genesis.{builtin_int_add, builtin_io_read_line}
-import gleamunison/identity.{Local, Ref, hash_bytes, hash_equal}
+import gleamunison/identity.{
+  Local, Ref, hash_bytes, hash_equal, runtime_module_name,
+}
 import gleamunison/inference.{infer_term}
 import gleamunison/loader_ffi
 import gleamunison/types.{empty_cache}
@@ -80,7 +82,7 @@ pub fn compiler_output_correctness_test() {
   let def = TermDef(term: lam, typ: TypeVar(0))
   let ref = Ref(hash_bytes(<<"identity">>))
   let assert Ok(beam) = compile.compile_definition(def, ref)
-  let mod_name = module_name_for(ref)
+  let mod_name = runtime_module_name(ref)
   let _ = loader_ffi.unload_binary(mod_name)
   let assert Ok(Nil) = loader_ffi.load_binary(mod_name, beam)
   let assert Ok(val) = loader_ffi.eval_module(mod_name)

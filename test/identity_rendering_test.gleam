@@ -1,8 +1,9 @@
 import gleam/string
-import gleamunison/compile
 import gleamunison/crypto
 import gleamunison/effects
-import gleamunison/identity.{Ref, hash_bytes, hash_from_bytes}
+import gleamunison/identity.{
+  Ref, hash_bytes, hash_from_bytes, runtime_module_name,
+}
 import gleeunit
 import gleeunit/should
 
@@ -37,8 +38,7 @@ pub fn short_hash_hex_uses_the_same_display_rule_test() {
 pub fn runtime_module_name_has_one_canonical_suffix_test() {
   let ref = Ref(hash_bytes(<<"canonical-runtime-module">>))
   let expected = "m_" <> string.drop_start(identity.ref_hex(ref), 56)
-  identity.runtime_module_name(ref) |> should.equal(expected)
-  compile.module_name_for(ref) |> should.equal(expected)
+  runtime_module_name(ref) |> should.equal(expected)
   effects.ability_key(ref) |> should.equal(expected)
 }
 

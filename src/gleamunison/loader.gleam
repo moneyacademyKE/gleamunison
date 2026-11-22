@@ -2,8 +2,8 @@ import gleam/dict.{type Dict}
 import gleam/list
 import gleam/set.{type Set}
 import gleamunison/ast
-import gleamunison/compile.{compile_definition, module_name_for}
-import gleamunison/identity.{type DefinitionRef}
+import gleamunison/compile.{compile_definition}
+import gleamunison/identity.{type DefinitionRef, runtime_module_name}
 import gleamunison/loader_ffi.{load_binary}
 import gleamy/bimap
 
@@ -63,7 +63,7 @@ pub fn is_loaded(ld: Loader, ref: DefinitionRef) -> Bool {
 /// loading it is a no-op and the store need not hold it. Genesis builtins ship
 /// as m_*.erl sources compiled into the build and the escript archive.
 pub fn module_available(ref: DefinitionRef) -> Bool {
-  module_available_ffi(module_name_for(ref))
+  module_available_ffi(runtime_module_name(ref))
 }
 
 @external(erlang, "gleamunison_ffi", "module_exports")
@@ -73,14 +73,14 @@ fn module_exports_ffi(mod_name: String) -> Result(List(#(String, Int)), String)
 /// export contract (every definition exports `'$eval'/0`, plus ability op
 /// stubs) and backs introspection such as `run --json` on a function.
 pub fn exports(ref: DefinitionRef) -> Result(List(#(String, Int)), String) {
-  module_exports_ffi(module_name_for(ref))
+  module_exports_ffi(runtime_module_name(ref))
 }
 
 fn retry_pending_purges(ld: Loader) -> Loader {
   let #(still_pending, successful_purges) =
     set.fold(ld.pending_purge, #(set.new(), set.new()), fn(acc, ref) {
       let #(pending, success) = acc
-      let mod_name = module_name_for(ref)
+      let mod_name = runtime_module_name(ref)
       case soft_purge_binary(mod_name) {
         Ok(True) -> #(pending, set.insert(success, ref))
         _ -> #(set.insert(pending, ref), success)
@@ -120,7 +120,7 @@ pub fn ensure_loaded(
         Error(_) -> {
           case compile_and_load(ref, def) {
             Ok(beam) -> {
-              let mod_name = module_name_for(ref)
+              let mod_name = runtime_module_name(ref)
               case load_binary(mod_name, beam) {
                 Ok(_) -> {
                   let next_order = [ref, ..ld.order]
@@ -136,7 +136,7 @@ pub fn ensure_loaded(
                           ),
                           fn(acc, evicted_ref) {
                             let #(bm, pending_set) = acc
-                            let evicted_mod = module_name_for(evicted_ref)
+                            let evicted_mod = runtime_module_name(evicted_ref)
                             case soft_purge_binary(evicted_mod) {
                               Ok(True) -> #(
                                 bimap.delete_by_key(bm, evicted_ref),
