@@ -31,7 +31,11 @@ pub fn many_definition_gate_reads_one_evidence_snapshot_test() {
         )
       #("def-" <> subject, subject, True)
     })
-  turnstile.check(observed(adapter, <<"gate-scan-once">>), defs)
+  turnstile.check_with_policy(
+    observed(adapter, <<"gate-scan-once">>),
+    defs,
+    trust.FixturesOnly,
+  )
   |> should.equal(Ok(list.map(defs, fn(d) { d.0 })))
   pd_counter_get(<<"gate-scan-once">>) |> should.equal(1)
 }
@@ -62,7 +66,11 @@ pub fn evidence_gate_refuses_failed_reads_test() {
     storage.StorageAdapter(..adapter, list_refs: fn() {
       Error(storage.IoError("read failed"))
     })
-  turnstile.check(broken, [#("def", "subject", True)])
+  turnstile.check_with_policy(
+    broken,
+    [#("def", "subject", True)],
+    trust.FixturesOnly,
+  )
   |> should.equal(Error(turnstile.Storage(storage.IoError("read failed"))))
 }
 

@@ -1,5 +1,6 @@
 import gleamunison/evidence
 import gleamunison/storage
+import gleamunison/trust
 import gleamunison/turnstile
 
 fn adapter() {
@@ -9,7 +10,8 @@ fn adapter() {
 pub fn missing_evidence_is_refused_test() {
   let a = adapter()
   let defs = [#("parse-json", "abc123", False), #("render", "def456", False)]
-  let assert Error(turnstile.Missing(missing)) = turnstile.check(a, defs)
+  let assert Error(turnstile.Missing(missing)) =
+    turnstile.check_with_policy(a, defs, trust.FixturesOnly)
   assert missing == ["parse-json", "render"]
 }
 
@@ -34,10 +36,14 @@ pub fn passing_evidence_admits_test() {
       ts: 1001,
     )
   let assert Ok(passed) =
-    turnstile.check(a, [
-      #("parse-json", "abc123", False),
-      #("render", "def456", False),
-    ])
+    turnstile.check_with_policy(
+      a,
+      [
+        #("parse-json", "abc123", False),
+        #("render", "def456", False),
+      ],
+      trust.FixturesOnly,
+    )
   assert passed == ["parse-json", "render"]
 }
 
@@ -53,7 +59,11 @@ pub fn failing_verdict_is_not_evidence_test() {
       ts: 1000,
     )
   let assert Error(turnstile.Missing(missing)) =
-    turnstile.check(a, [#("parse-json", "abc123", False)])
+    turnstile.check_with_policy(
+      a,
+      [#("parse-json", "abc123", False)],
+      trust.FixturesOnly,
+    )
   assert missing == ["parse-json"]
 }
 
@@ -69,11 +79,15 @@ pub fn mixed_batch_names_exactly_the_unevidenced_test() {
       ts: 1,
     )
   let assert Error(turnstile.Missing(missing)) =
-    turnstile.check(a, [
-      #("good", "good", False),
-      #("bad", "bad", False),
-      #("ugly", "ugly", False),
-    ])
+    turnstile.check_with_policy(
+      a,
+      [
+        #("good", "good", False),
+        #("bad", "bad", False),
+        #("ugly", "ugly", False),
+      ],
+      trust.FixturesOnly,
+    )
   assert missing == ["bad", "ugly"]
 }
 
@@ -82,17 +96,25 @@ pub fn test_defs_are_not_gated_test() {
   // chicken-and-egg loop. The turnstile excludes them by name prefix.
   let a = adapter()
   let assert Error(turnstile.Missing(missing)) =
-    turnstile.check(a, [
-      #("test_parse-json", "anyhash", False),
-      #("parse-json", "none", False),
-    ])
+    turnstile.check_with_policy(
+      a,
+      [
+        #("test_parse-json", "anyhash", False),
+        #("parse-json", "none", False),
+      ],
+      trust.FixturesOnly,
+    )
   assert missing == ["parse-json"]
 }
 
 pub fn all_test_defs_pass_the_gate_test() {
   let a = adapter()
   let assert Ok(passed) =
-    turnstile.check(a, [#("test_a", "h1", False), #("test_b", "h2", False)])
+    turnstile.check_with_policy(
+      a,
+      [#("test_a", "h1", False), #("test_b", "h2", False)],
+      trust.FixturesOnly,
+    )
   assert passed == ["test_a", "test_b"]
 }
 
@@ -109,7 +131,12 @@ pub fn io_attestation_admits_effectful_def_test() {
       payload: "played it; win and EOF paths work",
       ts: 1,
     )
-  let assert Ok(passed) = turnstile.check(a, [#("main", "gamehash", True)])
+  let assert Ok(passed) =
+    turnstile.check_with_policy(
+      a,
+      [#("main", "gamehash", True)],
+      trust.FixturesOnly,
+    )
   assert passed == ["main"]
 }
 
@@ -127,7 +154,11 @@ pub fn io_attestation_never_admits_pure_def_test() {
       ts: 1,
     )
   let assert Error(turnstile.Missing(missing)) =
-    turnstile.check(a, [#("verdict", "purehash", False)])
+    turnstile.check_with_policy(
+      a,
+      [#("verdict", "purehash", False)],
+      trust.FixturesOnly,
+    )
   assert missing == ["verdict"]
 }
 
@@ -136,6 +167,10 @@ pub fn io_attestation_never_admits_pure_def_test() {
 pub fn effectful_without_evidence_is_refused_test() {
   let a = adapter()
   let assert Error(turnstile.Missing(missing)) =
-    turnstile.check(a, [#("main", "nope", True)])
+    turnstile.check_with_policy(
+      a,
+      [#("main", "nope", True)],
+      trust.FixturesOnly,
+    )
   assert missing == ["main"]
 }

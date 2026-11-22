@@ -1,6 +1,6 @@
 //// The evidence turnstile: a pure gate between "code exists" and "code
 //// ships". Every definition carries a content hash; every test run attests
-//// evidence onto that hash. `check` answers one question: which of these
+//// evidence onto that hash. `check_with_policy` answers one question: which of these
 //// defs are evidenced? Pure defs require a passing Test attestation;
 //// effectful defs (non-empty requirement row) may alternatively carry a
 //// human Io attestation — the only honest evidence for IO a suite cannot
@@ -26,15 +26,6 @@ pub type CheckError {
 /// above; Error(just the unevidenced names) otherwise. `test_` defs
 /// produce evidence, they do not consume it — gating them would be a
 /// chicken-and-egg loop, so they pass by construction.
-///
-/// Unsigned fixtures only: every production path passes an explicit policy.
-pub fn check(
-  adapter: StorageAdapter,
-  defs: List(#(String, String, Bool)),
-) -> Result(List(String), CheckError) {
-  check_with_policy(adapter, defs, trust.FixturesOnly)
-}
-
 pub fn check_with_policy(
   adapter: StorageAdapter,
   defs: List(#(String, String, Bool)),
