@@ -207,3 +207,35 @@ pub fn an_unbound_name_is_still_refused_test() {
     }
   }
 }
+
+/// A missing branch is an empty namespace for unpublish, not a prose-shaped
+/// namespace error.
+pub fn missing_branch_is_not_published_test() {
+  let adapter = storage.inmemory()
+  case cli_unpublish.resolve_target(adapter, [], "nobody", "dev") {
+    Ok(_) -> panic as "retracted a name from a missing branch"
+    Error(#(code, message)) -> {
+      code |> should.equal(cli_result.refused)
+      string.contains(message, "not published") |> should.be_true
+    }
+  }
+}
+
+/// A branch read failure must remain a refusal rather than becoming
+/// "not published" through an error-message prefix.
+pub fn branch_read_failure_is_refused_test() {
+  let adapter =
+    storage.StorageAdapter(..storage.inmemory(), lookup: fn(_) {
+      Error(storage.IoError("disk offline"))
+    })
+  case cli_unpublish.resolve_target(adapter, [], "nobody", "dev") {
+    Ok(_) -> panic as "retracted a name without reading the branch"
+    Error(#(code, message)) -> {
+      code |> should.equal(cli_result.refused)
+      message
+      |> should.equal(
+        "unpublish: cannot read branch dev: io error: disk offline",
+      )
+    }
+  }
+}

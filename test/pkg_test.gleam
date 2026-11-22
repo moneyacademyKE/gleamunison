@@ -121,6 +121,35 @@ pub fn install_unknown_manifest_errors_test() {
   }
 }
 
+/// A readable branch head with a missing namespace chunk refuses installation
+/// instead of replacing the branch with only the new package bindings.
+pub fn install_refuses_dangling_namespace_test() {
+  let adapter = storage.inmemory()
+  let kept_ref = ref_from_hex(string.pad_end("1", 64, "0"))
+  let existing = namespace.empty() |> namespace.set("kept", kept_ref)
+  let assert Ok(_) = namespace.commit(adapter, "main", existing)
+  let assert Ok(original_head) = namespace.branch_head(adapter, "main")
+  let #(_, namespace_ref) = original_head
+  let assert Ok(Nil) = adapter.delete(namespace_ref)
+
+  let package =
+    manifest.new("new-lib", "1.0.0")
+    |> manifest_support.add_def("new-name", string.pad_end("2", 64, "0"))
+    |> manifest_support.without_evidence_requirement
+  let assert Ok(package_ref) = manifest.store(adapter, package)
+
+  let assert Error(message) =
+    pkg.install_from_store(adapter, ref_hex(package_ref), "main")
+  message |> should.equal("namespace not found")
+  namespace.branch_head(adapter, "main") |> should.equal(Ok(original_head))
+
+  // Restore the missing immutable chunk so the original binding can be
+  // inspected; the unchanged head is the safety property under test.
+  let assert Ok(_) = namespace.save(adapter, existing)
+  let assert Ok(restored) = namespace.load_current(adapter, "main")
+  namespace.get(restored, "kept") |> should.equal(Ok(kept_ref))
+}
+
 /// Publish runs the turnstile: an unevidenced def refuses, and the refusal
 /// names it.
 pub fn publish_refuses_unevidenced_test() {
