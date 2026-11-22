@@ -33,10 +33,9 @@ pub fn publish_source(
   adapter: StorageAdapter,
   source: String,
   branch: String,
-  untrusted: Bool,
   log_directory: String,
 ) -> Result(Publication, String) {
-  publish(adapter, source, branch, untrusted, log_directory, None)
+  publish(adapter, source, branch, log_directory, None)
 }
 
 /// A target-selected request may admit helpers, but only the named target
@@ -45,7 +44,6 @@ pub fn publish_target_with_signature(
   adapter: StorageAdapter,
   source: String,
   branch: String,
-  untrusted: Bool,
   log_directory: String,
   target: Option(String),
   expected_signature: String,
@@ -54,47 +52,41 @@ pub fn publish_target_with_signature(
     None -> Single(expected_signature)
     Some(name) -> Target(name, expected_signature)
   }
-  publish(adapter, source, branch, untrusted, log_directory, Some(check))
+  publish(adapter, source, branch, log_directory, Some(check))
 }
 
 fn publish(
   adapter: StorageAdapter,
   source: String,
   branch: String,
-  untrusted: Bool,
   log_directory: String,
   expected_signature: Option(SignatureCheck),
 ) -> Result(Publication, String) {
-  case untrusted {
-    True -> Error("agent_publish_refused: untrusted profile cannot write")
-    False -> {
-      use loaded <- result.try(source_loader.load(source))
-      let names =
-        publication.term_names(loaded.definitions, loaded.names)
-        |> list.filter(fn(name) { !string.starts_with(name, "test_") })
-      case names {
-        [] -> Error("publish: no non-test term definitions supplied")
-        _ -> {
-          use subjects <- result.try(publication.subjects(
-            names,
-            loaded.definitions,
-            loaded.cache,
-          ))
-          use _ <- result.try(check_signature(subjects, expected_signature))
-          use _ <- result.try(test_and_attest(adapter, loaded))
-          use _ <- result.try(
-            publication.admit(adapter, log_directory, branch, subjects)
-            |> result.map_error(publication.describe_error),
-          )
-          Ok(Publication(
-            branch:,
-            definitions: list.map(subjects, fn(subject) {
-              Published(subject.name, subject.content_ref)
-            }),
-            admitted: list.length(subjects),
-          ))
-        }
-      }
+  use loaded <- result.try(source_loader.load(source))
+  let names =
+    publication.term_names(loaded.definitions, loaded.names)
+    |> list.filter(fn(name) { !string.starts_with(name, "test_") })
+  case names {
+    [] -> Error("publish: no non-test term definitions supplied")
+    _ -> {
+      use subjects <- result.try(publication.subjects(
+        names,
+        loaded.definitions,
+        loaded.cache,
+      ))
+      use _ <- result.try(check_signature(subjects, expected_signature))
+      use _ <- result.try(test_and_attest(adapter, loaded))
+      use _ <- result.try(
+        publication.admit(adapter, log_directory, branch, subjects)
+        |> result.map_error(publication.describe_error),
+      )
+      Ok(Publication(
+        branch:,
+        definitions: list.map(subjects, fn(subject) {
+          Published(subject.name, subject.content_ref)
+        }),
+        admitted: list.length(subjects),
+      ))
     }
   }
 }

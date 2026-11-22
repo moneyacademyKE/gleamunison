@@ -21,7 +21,6 @@ pub fn untested_source_is_refused_before_publication_test() {
         adapter,
         source,
         "factory",
-        False,
         "/tmp/gleamunison-agent-publish-test",
       )
     result |> should.be_error
@@ -37,8 +36,7 @@ pub fn tested_source_binds_selected_branch_and_runs_test() {
     envoy.set("GLEAMUNISON_EVIDENCE_SIGNING_KEY", "agent-test-key")
     let source =
       "(define agent-answer 42)\n(define test_agent-answer (do Test expect 1))\n"
-    let result =
-      agent_publish.publish_source(adapter, source, "factory", False, root)
+    let result = agent_publish.publish_source(adapter, source, "factory", root)
     let assert Ok(publication) = result
     publication.branch |> should.equal("factory")
     publication.admitted |> should.equal(1)
@@ -71,12 +69,12 @@ pub fn refresh_preserves_scratch_without_stale_stored_types_test() {
     let updated =
       "(define changing \"new\")\n(define test_changing (do Test expect 1))\n"
     let assert Ok(_) =
-      agent_publish.publish_source(adapter, initial, "factory", False, root)
+      agent_publish.publish_source(adapter, initial, "factory", root)
     let assert Ok(previous) = mcp_session.from_store(adapter, "factory")
     let assert Ok(#(_, previous)) =
       mcp_session.define_source(previous, "unrelated-scratch", "7")
     let assert Ok(_) =
-      agent_publish.publish_source(adapter, updated, "factory", False, root)
+      agent_publish.publish_source(adapter, updated, "factory", root)
     let assert Ok(fresh) = mcp_session.from_store(adapter, "factory")
     let refreshed = mcp_session.overlay_scratch(fresh, previous)
     let changing =
@@ -96,22 +94,6 @@ pub fn refresh_preserves_scratch_without_stale_stored_types_test() {
     string.contains(changing_body, "new") |> should.be_true
     let assert mcp.Respond(scratch_body) = scratch
     string.contains(scratch_body, "7 : Int") |> should.be_true
-  })
-}
-
-pub fn untrusted_profile_refuses_agent_writes_test() {
-  with_store(fn(adapter, _) {
-    let result =
-      agent_publish.publish_source(
-        adapter,
-        "(define nope 1)\n",
-        "main",
-        True,
-        "/tmp/gleamunison-agent-publish-test",
-      )
-    result |> should.be_error
-    let assert Error(message) = result
-    string.contains(message, "untrusted") |> should.be_true
   })
 }
 

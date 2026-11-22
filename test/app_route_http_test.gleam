@@ -115,7 +115,7 @@ pub fn http_app_route_persists_db_facts_across_owner_restart_test() {
             )
         })
         let assert Ok(_) =
-          agent_publish.publish_source(adapter, source, "factory", False, root)
+          agent_publish.publish_source(adapter, source, "factory", root)
         let assert Ok(Nil) = mcp_server.start([])
         start_http_server(18_107)
         let write_response =

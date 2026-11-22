@@ -22,7 +22,6 @@ pub fn publish(
     adapter,
     source,
     branch,
-    False,
     cli_lifecycle.root_dir(context),
   ))
   use fresh <- result.try(mcp_session.boot_configured())

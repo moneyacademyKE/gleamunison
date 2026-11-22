@@ -212,7 +212,6 @@ fn attempt_candidate(
     context.adapter,
     source,
     context.branch,
-    False,
     context.log_directory,
     context.target,
     context.signature,

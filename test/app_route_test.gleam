@@ -152,7 +152,7 @@ fn with_published_app(
         <> "(define route-answer 42)\n"
         <> "(define test_route-answer (do Test expect 1))\n"
       let assert Ok(publication) =
-        agent_publish.publish_source(adapter, source, "factory", False, root)
+        agent_publish.publish_source(adapter, source, "factory", root)
       let assert Ok(greeting) =
         list.find(publication.definitions, fn(item) {
           item.name == "route-greeting"

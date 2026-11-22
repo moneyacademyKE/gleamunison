@@ -230,7 +230,7 @@ pub fn invalid_explicit_target_preserves_existing_branch_test() {
       "(define stable-number 7)\n"
       <> "(define test_stable-number (do Test expect (eq? stable-number 7)))\n"
     let assert Ok(_) =
-      agent_publish.publish_source(adapter, baseline, "factory", False, root)
+      agent_publish.publish_source(adapter, baseline, "factory", root)
     let assert Ok(before) = namespace.load_current(adapter, "factory")
     let plan =
       generation_loop.Plan(
@@ -280,7 +280,7 @@ pub fn patch_reports_dependents_without_rewriting_stored_code_test() {
       <> "(define derived-value base-value)\n"
       <> "(define test_derived-value (do Test expect 1))\n"
     let assert Ok(initial) =
-      agent_publish.publish_source(adapter, source, "factory", False, root)
+      agent_publish.publish_source(adapter, source, "factory", root)
     let assert Ok(derived) = published(initial, "derived-value")
     let updated_source =
       "(define base-value 2)\n(define test_base-value (do Test expect 1))\n"
