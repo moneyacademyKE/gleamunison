@@ -4,7 +4,7 @@
 %% One supervised owner for HTTP scratch and the snapshots MCP reads. Durable
 %% branch/CAS entries and mutable source overlays remain distinct in the value.
 -export([start_link/0, start_link/1, eval/1, define/2, publish/1, generate/1, definitions/0,
-         definition_catalog/0, snapshot/0, stop/0]).
+         definition_catalog/0, snapshot/0]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2]).
 
 -define(SERVER, ?MODULE).
@@ -25,12 +25,6 @@ generate(Plan) -> call({generate, Plan}, ?GENERATION_TIMEOUT).
 definitions() -> call(definitions).
 definition_catalog() -> call(definition_catalog).
 snapshot() -> call(snapshot).
-
-stop() ->
-    case whereis(?SERVER) of
-        undefined -> ok;
-        _ -> gen_server:call(?SERVER, stop, ?CALL_TIMEOUT)
-    end.
 
 call(Message) -> call(Message, ?CALL_TIMEOUT).
 
@@ -84,7 +78,6 @@ handle_call(definition_catalog, _From, State) ->
     {reply, {ok, gleamunison@mcp_session:definitions_json(State)}, State};
 handle_call(snapshot, _From, State) ->
     {reply, {ok, State}, State};
-handle_call(stop, _From, State) -> {stop, normal, ok, State};
 handle_call(_Request, _From, State) -> {reply, {error, <<"unsupported">>}, State}.
 
 run(_State, {ok, {Value, Next}}) -> {{ok, Value}, Next};

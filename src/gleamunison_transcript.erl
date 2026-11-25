@@ -11,7 +11,7 @@
 -module(gleamunison_transcript).
 -export([new_token/0]).
 -export([log_start/1, log_append/5, log_entries/1, log_stop/1]).
--export([pb_start/2, pb_next/3, pb_remaining/1, pb_stop/1]).
+-export([pb_start/2, pb_stop/1]).
 -export([term_to_b64/1, b64_to_term/1, run_replay/3]).
 
 -define(LOG_KEY, gleamunison_transcript_log).
@@ -61,12 +61,6 @@ pb_next(Token, AbilityKey, OpIdx) ->
             {error, {playback_mismatch, Other}};
         _ ->
             {error, playback_exhausted}
-    end.
-
-pb_remaining(Token) ->
-    case get({?PB_KEY, Token}) of
-        Entries when is_list(Entries) -> length(Entries);
-        _ -> 0
     end.
 
 pb_stop(Token) ->
