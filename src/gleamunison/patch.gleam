@@ -7,9 +7,11 @@
 
 import gleam/bit_array
 import gleam/list
+import gleam/option
 import gleam/string
 import gleamunison/ast
 import gleamunison/codebase
+import gleamunison/definition_refs
 import gleamunison/identity.{
   type DefinitionRef, type Hash, Ref, hash_bytes, ref_hex,
 }
@@ -104,10 +106,7 @@ pub fn rewrite_term(p: Patch, term: ast.Term) -> ast.Term {
       ast.Let(binder, rewrite_term(p, value), rewrite_term(p, body))
     ast.List(items) -> ast.List(list.map(items, rewrite_term(p, _)))
     ast.Match(scrutinee, cases) ->
-      ast.Match(
-        rewrite_term(p, scrutinee),
-        list.map(cases, fn(c) { ast.Case(..c, body: rewrite_term(p, c.body)) }),
-      )
+      ast.Match(rewrite_term(p, scrutinee), list.map(cases, rewrite_case(p, _)))
     ast.Do(ability, op, args) ->
       ast.Do(
         case lookup(p, ability) {
@@ -141,39 +140,37 @@ pub fn rewrite_term(p: Patch, term: ast.Term) -> ast.Term {
   }
 }
 
+/// Whether the definition's edge list names `target`. The list has one owner
+/// (`definition_refs`). The rewrite below covers its term, pattern and guard
+/// positions; type positions are reported but not rewritten.
 fn references_ref(def: ast.Definition, target: DefinitionRef) -> Bool {
-  case def {
-    ast.TermDef(term, _) -> term_references_probe(term, target)
-    _ -> False
-  }
+  list.contains(definition_refs.refs_of_definition(def), target)
 }
 
-/// Walk a term once, reporting whether `target` appears anywhere in it.
-/// A probe, not a rewrite: same shape as rewrite_term so they never drift.
-fn term_references_probe(term: ast.Term, target: DefinitionRef) -> Bool {
-  case term {
-    ast.RefTo(ref) -> ref == target
-    ast.Apply(f, arg) ->
-      term_references_probe(f, target) || term_references_probe(arg, target)
-    ast.Lambda(_, body) -> term_references_probe(body, target)
-    ast.Let(_, value, body) ->
-      term_references_probe(value, target)
-      || term_references_probe(body, target)
-    ast.List(items) -> list.any(items, term_references_probe(_, target))
-    ast.Match(scrutinee, cases) ->
-      term_references_probe(scrutinee, target)
-      || list.any(cases, fn(c) { term_references_probe(c.body, target) })
-    ast.Do(ability, _, args) ->
-      ability == target || list.any(args, term_references_probe(_, target))
-    ast.Handle(computation, handler, ability) ->
-      ability == target
-      || term_references_probe(computation, target)
-      || term_references_probe(handler, target)
-    ast.Construct(ctor_ref, args) ->
-      ctor_ref == target || list.any(args, term_references_probe(_, target))
-    ast.Use(_, call, body) ->
-      term_references_probe(call, target) || term_references_probe(body, target)
-    ast.Located(inner, _) -> term_references_probe(inner, target)
-    _ -> False
+fn rewrite_case(p: Patch, c: ast.Case) -> ast.Case {
+  ast.Case(
+    pattern: rewrite_pattern(p, c.pattern),
+    guard: option.map(c.guard, rewrite_guard(p, _)),
+    body: rewrite_term(p, c.body),
+  )
+}
+
+fn rewrite_guard(p: Patch, guard: ast.Guard) -> ast.Guard {
+  let ast.GuardTerm(term) = guard
+  ast.GuardTerm(rewrite_term(p, term))
+}
+
+fn rewrite_pattern(p: Patch, pattern: ast.Pattern) -> ast.Pattern {
+  case pattern {
+    ast.PatConstructor(ctor_ref, args) ->
+      ast.PatConstructor(
+        case lookup(p, ctor_ref) {
+          Ok(new_ref) -> new_ref
+          Error(_) -> ctor_ref
+        },
+        list.map(args, rewrite_pattern(p, _)),
+      )
+    ast.PatAs(bound, inner) -> ast.PatAs(bound, rewrite_pattern(p, inner))
+    _ -> pattern
   }
 }

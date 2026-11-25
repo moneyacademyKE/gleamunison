@@ -1,4 +1,5 @@
 import gleam/list
+import gleam/option.{None, Some}
 import gleam/string
 import gleamunison/ast
 import gleamunison/codebase
@@ -96,4 +97,85 @@ pub fn patch_hash_is_content_addressed_test() {
   let assert True = patch.hash_of(p1) == patch.hash_of(p2)
   let assert False = patch.hash_of(p1) == patch.hash_of(p3)
   let assert True = string.length(hash_to_debug_string(patch.hash_of(p1))) == 64
+}
+
+// Each stored definition names `target` in exactly one position the old probe
+// could not see: a match guard, a pattern constructor, or the type.
+pub fn dependents_see_guard_pattern_and_type_refs_test() {
+  let target = ref_of("target")
+  let guard_user =
+    ast.TermDef(
+      term: ast.Match(ast.LocalVarRef(identity.Local(0)), [
+        ast.Case(
+          pattern: ast.PatVar(identity.Local(1)),
+          guard: Some(ast.GuardTerm(ast.RefTo(target))),
+          body: ast.Int(1),
+        ),
+      ]),
+      typ: ast.Builtin(ast.IntType),
+    )
+  let pattern_user =
+    ast.TermDef(
+      term: ast.Match(ast.LocalVarRef(identity.Local(0)), [
+        ast.Case(
+          pattern: ast.PatConstructor(target, [ast.PatVar(identity.Local(1))]),
+          guard: None,
+          body: ast.Int(1),
+        ),
+      ]),
+      typ: ast.Builtin(ast.IntType),
+    )
+  let type_user = ast.TermDef(term: ast.Int(0), typ: ast.App(target, []))
+  let bystander = int_def(7)
+  let defs = [
+    #(Ref(codebase.hash_of_definition(bystander)), bystander),
+    #(Ref(codebase.hash_of_definition(guard_user)), guard_user),
+    #(Ref(codebase.hash_of_definition(pattern_user)), pattern_user),
+    #(Ref(codebase.hash_of_definition(type_user)), type_user),
+  ]
+  // Reported in input order; the bystander is absent.
+  let assert [guard_ref, pattern_ref, type_ref] = patch.dependents(defs, target)
+  let assert True = guard_ref == Ref(codebase.hash_of_definition(guard_user))
+  let assert True =
+    pattern_ref == Ref(codebase.hash_of_definition(pattern_user))
+  let assert True = type_ref == Ref(codebase.hash_of_definition(type_user))
+}
+
+pub fn rewrite_term_rewrites_guards_and_patterns_test() {
+  let old = ref_of("ctor-v1")
+  let new = ref_of("ctor-v2")
+  let p = patch.new("p") |> patch.add(old, new)
+  let term =
+    ast.Match(ast.LocalVarRef(identity.Local(0)), [
+      ast.Case(
+        pattern: ast.PatAs(
+          identity.Local(1),
+          ast.PatConstructor(old, [ast.PatVar(identity.Local(2))]),
+        ),
+        guard: Some(ast.GuardTerm(ast.RefTo(old))),
+        body: ast.RefTo(old),
+      ),
+    ])
+  let assert ast.Match(_, [c]) = patch.rewrite_term(p, term)
+  let assert ast.PatAs(_, ast.PatConstructor(ctor, [ast.PatVar(_)])) = c.pattern
+  let assert True = ctor == new
+  let assert Some(ast.GuardTerm(ast.RefTo(guard_ref))) = c.guard
+  let assert True = guard_ref == new
+  let assert ast.RefTo(body_ref) = c.body
+  let assert True = body_ref == new
+}
+
+pub fn rewrite_term_leaves_ref_free_patterns_test() {
+  let old = ref_of("x-v1")
+  let new = ref_of("x-v2")
+  let p = patch.new("p") |> patch.add(old, new)
+  let untouched = ast.PatCons(identity.Local(0), identity.Local(1))
+  let term =
+    ast.Match(ast.RefTo(old), [
+      ast.Case(pattern: untouched, guard: None, body: ast.Int(1)),
+    ])
+  let assert ast.Match(ast.RefTo(r), [ast.Case(pat, None, ast.Int(1))]) =
+    patch.rewrite_term(p, term)
+  let assert True = r == new
+  let assert True = pat == untouched
 }
