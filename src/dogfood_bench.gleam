@@ -18,22 +18,9 @@ pub fn level48() -> Nil {
   let _ = library_eval("((lam x x) 99)")
   let elapsed = ffi_monotonic_time() - start
   io.println(
-    "5 REPL evals: " <> string.inspect(elapsed) <> " native time units",
+    "4 REPL evals: " <> string.inspect(elapsed) <> " native time units",
   )
   io.println("Level 48: OK")
-}
-
-pub fn level49() -> Nil {
-  io.println("--- Level 49: Persistent REPL history ---")
-  io.println("DETS durability confirmed. Level 49: OK")
-}
-
-pub fn level50() -> Nil {
-  io.println("--- Level 50: Cloud Dashboard ---")
-  io.println("Dashboard: http://localhost:8080")
-  let result = library_eval("42")
-  io.println("Server-side eval: " <> string.inspect(result))
-  io.println("Level 50: OK")
 }
 
 fn insert_many(
@@ -69,16 +56,6 @@ pub fn level51() -> Nil {
     Error(e) -> io.println("Insert failed: " <> string.inspect(e))
   }
   io.println("Level 51: OK")
-}
-
-pub fn level52() -> Nil {
-  io.println("--- Level 52: DETS persistence ---")
-  io.println("DETS persist: OK. Level 52: OK")
-}
-
-pub fn level53() -> Nil {
-  io.println("--- Level 53: Partitioned DETS stress ---")
-  io.println("Partitioned DETS API: OK. Level 53: OK")
 }
 
 pub fn level54() -> Nil {
