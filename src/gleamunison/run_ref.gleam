@@ -159,55 +159,23 @@ fn execute(
   branch: String,
   args: List(Dynamic),
 ) -> Result(Dynamic, RunError) {
-  let cb = codebase.with_adapter(adapter)
-  use definition <- result.try(
-    codebase.get(cb, ref)
-    |> result.map_error(fn(error) { read_error(ref, error) }),
-  )
-  case definition {
-    ast.TermDef(term: _, typ: typ) -> {
-      // A function is a value: arity comes from the declared type, and calling
-      // it is one apply per argument. Supplying the wrong count is refused
-      // here, before any dependency work, so a value cannot be "called".
-      let expected = arity_of(typ)
-      let supplied = list.length(args)
-      case expected == supplied {
-        False -> Error(ArityUnavailable(ref, expected, supplied))
-        True -> {
-          // The baseline environment first: ability declarations and the
-          // builtin names (`+`, `eq?`, ...) are forwarding modules the
-          // elaborator references by name, exactly as the REPL and `verify`
-          // establish them. Without it a stored definition that adds two
-          // numbers looks like it depends on a missing definition.
-          use _ <- result.try(
-            repl_eval.bootstrap_defs(
-              verify.get_init_defs(),
-              types.empty_cache(),
-            )
-            |> result.map_error(fn(reason) {
-              EvaluationFailed(ref, "bootstrap failed: " <> reason)
-            }),
-          )
-          use names <- result.try(
-            name_snapshot.read(adapter, branch)
-            |> result.map_error(fn(reason) { Unreadable(ref, reason) }),
-          )
-          use ld <- result.try(run_closure.resolve_definition(
-            loader.new_loader(),
-            cb,
-            ref,
-            definition,
-            [],
-            names,
-          ))
-          let _ = ld
-          call_eval_ffi(runtime_module_name(ref), args)
-          |> result.map_error(fn(reason) { EvaluationFailed(ref, reason) })
-        }
-      }
+  use #(definition, typ) <- result.try(term_type(adapter, ref))
+  // A function is a value: arity comes from the declared type, and calling
+  // it is one apply per argument. Supplying the wrong count is refused
+  // here, before any dependency work, so a value cannot be "called".
+  let expected = arity_of(typ)
+  let supplied = list.length(args)
+  case expected == supplied {
+    False -> Error(ArityUnavailable(ref, expected, supplied))
+    True -> {
+      use _ <- result.try(
+        resolve_closure(adapter, ref, branch, definition, fn(reason) {
+          EvaluationFailed(ref, reason)
+        }),
+      )
+      call_eval_ffi(runtime_module_name(ref), args)
+      |> result.map_error(fn(reason) { EvaluationFailed(ref, reason) })
     }
-    ast.TypeDef(_) -> Error(NotExecutable(ref, "a type definition"))
-    ast.AbilityDecl(_) -> Error(NotExecutable(ref, "an ability declaration"))
   }
 }
 
@@ -237,43 +205,75 @@ pub fn inspect_function_on_branch(
   ref: DefinitionRef,
   branch: String,
 ) -> Result(FunctionInfo, RunError) {
-  let cb = codebase.with_adapter(adapter)
+  use #(definition, typ) <- result.try(term_type(adapter, ref))
+  use _ <- result.try(
+    resolve_closure(adapter, ref, branch, definition, fn(reason) {
+      Unreadable(ref, reason)
+    }),
+  )
+  use exports <- result.try(
+    loader.exports(ref)
+    |> result.map_error(fn(reason) { LoadFailed(ref, reason) }),
+  )
+  Ok(FunctionInfo(
+    module: runtime_module_name(ref),
+    arity: arity_of(typ),
+    exports: exports,
+  ))
+}
+
+/// Steps one and two of the load prelude, shared by `execute` and
+/// `inspect_function_on_branch`: read the definition and keep only a term.
+/// A type definition or an ability declaration is not executable, whichever
+/// caller asked.
+fn term_type(
+  adapter: storage.StorageAdapter,
+  ref: DefinitionRef,
+) -> Result(#(ast.Definition, ast.Type), RunError) {
   use definition <- result.try(
-    codebase.get(cb, ref)
+    codebase.get(codebase.with_adapter(adapter), ref)
     |> result.map_error(fn(error) { read_error(ref, error) }),
   )
   case definition {
-    ast.TermDef(typ: typ, ..) -> {
-      use _ <- result.try(
-        repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
-        |> result.map_error(fn(reason) {
-          Unreadable(ref, "bootstrap failed: " <> reason)
-        }),
-      )
-      use names <- result.try(
-        name_snapshot.read(adapter, branch)
-        |> result.map_error(fn(reason) { Unreadable(ref, reason) }),
-      )
-      use ld <- result.try(run_closure.resolve_definition(
-        loader.new_loader(),
-        cb,
-        ref,
-        definition,
-        [],
-        names,
-      ))
-      let _ = ld
-      use exports <- result.try(
-        loader.exports(ref)
-        |> result.map_error(fn(reason) { LoadFailed(ref, reason) }),
-      )
-      Ok(FunctionInfo(
-        module: runtime_module_name(ref),
-        arity: arity_of(typ),
-        exports: exports,
-      ))
-    }
+    ast.TermDef(typ: typ, ..) -> Ok(#(definition, typ))
     ast.TypeDef(_) -> Error(NotExecutable(ref, "a type definition"))
     ast.AbilityDecl(_) -> Error(NotExecutable(ref, "an ability declaration"))
   }
+}
+
+/// Steps three to five of the same prelude: the baseline environment, the
+/// branch's name snapshot, then the dependency closure. The baseline is
+/// ability declarations and the builtin names (`+`, `eq?`, ...) as forwarding
+/// modules the elaborator references by name, exactly as the REPL and `verify`
+/// establish them; without it a stored definition that adds two numbers looks
+/// like it depends on a missing definition.
+///
+/// `bootstrap_failed` is the one step the two callers report differently:
+/// `execute` as a failed evaluation, inspection as unreadable.
+fn resolve_closure(
+  adapter: storage.StorageAdapter,
+  ref: DefinitionRef,
+  branch: String,
+  definition: ast.Definition,
+  bootstrap_failed: fn(String) -> RunError,
+) -> Result(Nil, RunError) {
+  use _ <- result.try(
+    repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
+    |> result.map_error(fn(reason) {
+      bootstrap_failed("bootstrap failed: " <> reason)
+    }),
+  )
+  use names <- result.try(
+    name_snapshot.read(adapter, branch)
+    |> result.map_error(fn(reason) { Unreadable(ref, reason) }),
+  )
+  use _ <- result.try(run_closure.resolve_definition(
+    loader.new_loader(),
+    codebase.with_adapter(adapter),
+    ref,
+    definition,
+    [],
+    names,
+  ))
+  Ok(Nil)
 }

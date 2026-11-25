@@ -203,6 +203,16 @@ pub fn a_type_definition_refuses_to_execute_test() {
   got |> should.equal(ref)
 }
 
+/// `execute` and `inspect_function_on_branch` share one prelude, so the
+/// refusal has to come out of both callers.
+pub fn a_type_definition_refuses_inspection_test() {
+  let definition = ast.TypeDef(ast.Structural(Local(0), [], []))
+  let #(cb, ref) = insert(codebase.empty(), definition)
+  let assert Error(run_error.NotExecutable(got, _)) =
+    run_support.inspect_function(codebase.get_adapter(cb), ref)
+  got |> should.equal(ref)
+}
+
 pub fn absence_is_reported_before_evidence_test() {
   // Ordering matters for exit codes: an absent definition is absent (2), not
   // unverified (1). The gate must not mask a missing ref behind a policy
