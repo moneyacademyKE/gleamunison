@@ -199,11 +199,15 @@ budget_from_env() ->
      env_int("GLEAMUNISON_LLM_CIRCUIT_FAILURE_THRESHOLD", 3),
      env_int("GLEAMUNISON_LLM_CIRCUIT_RESET_MS", 30000)}.
 
+%% Operator settings are positive integers. Anything else (unset, malformed,
+%% zero, negative) is that setting's default: a setting is data read on every
+%% call, and a bad value must never terminate the holder that reads it.
 env_int(Name, Default) ->
     case os:getenv(Name) of
         false -> Default;
         Value ->
-            try list_to_integer(Value) of
-                N when N > 0 -> N
-            catch _:_ -> Default end
+            case catch list_to_integer(Value) of
+                N when is_integer(N), N > 0 -> N;
+                _ -> Default
+            end
     end.

@@ -264,6 +264,69 @@ pub fn complete_env_releases_concurrency_slot_after_each_call_test() {
   envoy.unset("GLEAMUNISON_LLM_MAX_CONCURRENT")
 }
 
+// ---- settings parse ----------------------------------------------------------
+// The holder re-reads its six integer settings on every call. A value that is
+// not a positive integer answers with that setting's default, exactly as an
+// unset one does; it never terminates the holder. The effective limit is read
+// back through the refusal vocabulary, so no budget API exists for these tests
+// alone.
+
+const token_limit_setting = "GLEAMUNISON_LLM_MAX_TOKENS"
+
+const allowed_models_setting = "GLEAMUNISON_LLM_ALLOWED_MODELS"
+
+/// Spend past the documented default token limit and return the refusal, which
+/// names the limit that refused: the parsed setting, observed. No provider
+/// call and no network.
+fn token_limit_named_by_refusal(provider: String) -> String {
+  let assert Ok(Nil) = llm_budget.admit_call(provider, "model")
+  let assert Ok(Nil) = llm_settlement.release(provider)
+  let assert Ok(Nil) = llm_settlement.success(provider, 1_000_000, 0)
+  let assert Error(reason) = llm_budget.admit_call(provider, "model")
+  reason
+}
+
+/// Apply `set_limit` to the token setting and return the refusal that names
+/// the limit the holder actually uses. The model pin is cleared so an ambient
+/// shell setting cannot answer first; the operator's environment and the
+/// holder are restored afterwards.
+fn refusal_with_token_limit(set_limit: fn() -> Nil) -> String {
+  let previous_limit = envoy.get(token_limit_setting)
+  let previous_models = envoy.get(allowed_models_setting)
+  let assert Ok(Nil) = budget_reset()
+  envoy.unset(allowed_models_setting)
+  set_limit()
+  let refused = token_limit_named_by_refusal("token-limit-test")
+  let _ = budget_reset()
+  restore_env(token_limit_setting, previous_limit)
+  restore_env(allowed_models_setting, previous_models)
+  refused
+}
+
+pub fn token_limit_unset_uses_the_documented_default_test() {
+  refusal_with_token_limit(fn() { envoy.unset(token_limit_setting) })
+  |> should.equal("token_budget_exceeded:1000000")
+}
+
+pub fn token_limit_malformed_uses_the_documented_default_test() {
+  refusal_with_token_limit(fn() { envoy.set(token_limit_setting, "abc") })
+  |> should.equal("token_budget_exceeded:1000000")
+}
+
+pub fn token_limit_positive_override_wins_test() {
+  refusal_with_token_limit(fn() { envoy.set(token_limit_setting, "50") })
+  |> should.equal("token_budget_exceeded:50")
+}
+
+pub fn token_limit_non_positive_uses_the_documented_default_test() {
+  // Zero and negative values are well-formed integers, so the malformed-input
+  // branch cannot catch them: like any unusable setting, they get the default.
+  refusal_with_token_limit(fn() { envoy.set(token_limit_setting, "0") })
+  |> should.equal("token_budget_exceeded:1000000")
+  refusal_with_token_limit(fn() { envoy.set(token_limit_setting, "-5") })
+  |> should.equal("token_budget_exceeded:1000000")
+}
+
 // ---- redaction / retention ---------------------------------------------------
 
 pub fn transcript_never_captures_llm_payloads_test() {

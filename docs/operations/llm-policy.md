@@ -20,6 +20,14 @@ at the handler boundary (`llm_middleware.budget_handler`) and inside
 | `GLEAMUNISON_LLM_PROMPT_RATE_MICRO_USD` | 0 | per 1M prompt tokens (estimate-only at 0) |
 | `GLEAMUNISON_LLM_COMPLETION_RATE_MICRO_USD` | 0 | per 1M completion tokens |
 
+The six integer settings in the table (`MAX_TOKENS`, `MAX_COST_MICRO_USD`,
+`MAX_CONCURRENT`, `WINDOW_MS`, `CIRCUIT_FAILURE_THRESHOLD` and
+`CIRCUIT_RESET_MS`, each prefixed `GLEAMUNISON_LLM_`) are positive integers.
+An unset, malformed or non-positive value (zero or negative) uses that
+setting's default: `0` does not switch a budget off. The two
+`*_RATE_MICRO_USD` settings are not limits, and `0` there is the
+estimate-only default.
+
 Existing per-request bounds still apply: `LLM_MAX_TOKENS` (1..131,072),
 `LLM_HTTP_TIMEOUT_MS` (1..180,000), retry ≤ 3 attempts with ≤ 1 s delay,
 and only transient errors are retried (never settings/4xx/cancelled).
