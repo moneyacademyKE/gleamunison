@@ -1,10 +1,10 @@
 import argv
 import dogfood
-import dogfood_meta as meta
 import gleam/dict
 import gleam/int
 import gleam/io
 import gleam/list
+import gleam/result
 import gleamunison/cli_datalog
 import gleamunison/cli_evidence
 import gleamunison/cli_find
@@ -29,6 +29,8 @@ import gleamunison/repl
 import gleamunison/verify
 import gleamunison/version
 
+const server_usage = "usage: gleam run -- server [port]"
+
 pub fn main() -> Nil {
   run(argv.load().arguments)
 }
@@ -49,10 +51,9 @@ pub fn run(args: List(String)) -> Nil {
     [] -> print_help()
     ["llm", ..rest] -> cli_result.print(cli_llm.command_result(rest))
     ["datalog", path] ->
-      case cli_datalog.run(path) {
-        Ok(out) -> io.println(out)
-        Error(err) -> cli_result.fail("ERROR: " <> err)
-      }
+      cli_datalog.run(path)
+      |> result.map_error(fn(err) { "ERROR: " <> err })
+      |> cli_result.print
     ["datalog"] -> cli_result.fail("usage: gleam run -- datalog <file.lisp>")
     ["mcp", ..rest] -> cli_result.finish(cli_mcp.command(rest))
     ["find", ..rest] -> cli_result.finish(cli_find.command(rest))
@@ -78,35 +79,40 @@ pub fn run(args: List(String)) -> Nil {
     ["schema-version"] -> io.println(int.to_string(definition_codec_version()))
     ["--help"] -> print_help()
     ["help"] -> print_help()
-    [cmd] -> dispatch(cmd, "8080")
-    [cmd, param] -> dispatch(cmd, param)
-    [cmd, ..] -> dispatch(cmd, "8080")
+    ["demo", ..] -> print_help()
+    ["server", ..rest] ->
+      case server_port(rest) {
+        Ok(port) ->
+          http.start_server(port)
+          |> result.map_error(fn(err) { "ERROR: " <> err })
+          |> cli_result.finish
+        Error(usage) -> cli_result.fail(usage)
+      }
+    ["verify", path] ->
+      verify.verify_file(path)
+      |> result.map(fn(msg) { "OK: " <> msg })
+      |> result.map_error(fn(err) { "ERROR: " <> err })
+      |> cli_result.print
+    // A usage refusal like its datalog and watch siblings. Bare `verify` used
+    // to be handed the path "8080": the server's default port doubled as the
+    // missing-argument sentinel for every fallthrough command.
+    ["verify", ..] -> cli_result.fail("usage: gleam run -- verify <file.lisp>")
+    ["all", ..] -> run_all_levels()
+    [cmd, ..] -> dispatch_level(cmd)
   }
 }
 
-fn dispatch(cmd: String, param: String) -> Nil {
-  case cmd {
-    "server" -> {
-      let port = case int.parse(param) {
-        Ok(n) -> n
-        Error(_) -> 8080
-      }
-      case http.start_server(port) {
-        Ok(Nil) -> Nil
-        Error(err) -> cli_result.fail("ERROR: " <> err)
-      }
-    }
-    "demo" -> print_help()
-    "repl" -> repl.start_repl_loading([])
-    "all" -> run_all_levels()
-    "level70" -> meta.level70()
-    "verify" -> {
-      case verify.verify_file(param) {
-        Ok(msg) -> io.println("OK: " <> msg)
-        Error(err) -> cli_result.fail("ERROR: " <> err)
-      }
-    }
-    _ -> dispatch_level(cmd)
+/// The server's port, decided as data before anything starts: the default
+/// when omitted, the integer when given, a usage refusal for junk or for a
+/// second argument (`server 9000 extra` used to bind 8080, dropping the port
+/// that was typed). Pub for one reason, recorded like the seams in dbc0937:
+/// `run` halts the VM on every refusal, so test/cli_entry_test.gleam is the
+/// only place these answers can be pinned.
+pub fn server_port(rest: List(String)) -> Result(Int, String) {
+  case rest {
+    [] -> Ok(8080)
+    [port] -> int.parse(port) |> result.replace_error(server_usage)
+    [_, ..] -> Error(server_usage)
   }
 }
 
@@ -170,7 +176,7 @@ fn print_help() -> Nil {
   io.println(
     "  repl [file.lisp ...]   interactive REPL, optionally preloading files",
   )
-  io.println("  verify [file]          verify a scratch.lisp file")
+  io.println("  verify <file>          verify a scratch.lisp file")
   io.println("  run <content-hash>     run a definition from the store by hash")
   io.println("  datalog <file.lisp>    run a datalog program")
   io.println("  fmt <file>             rewrite a file in place")
