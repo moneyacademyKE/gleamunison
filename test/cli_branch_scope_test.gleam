@@ -72,6 +72,24 @@ pub fn unbound_target_is_reported_test() {
   }
 }
 
+/// The pointer exists, but the namespace chunk it names does not. That is a
+/// read failure, not "nothing to say": a missing pointer is branch_head's
+/// "no such branch", and this one must not collapse into it.
+pub fn dangling_namespace_is_unresolvable_test() {
+  let target = ref_tag("content")
+  let adapter = store_with_branch("dev", "shout", target)
+  let assert Ok(#(_, ns_ref)) = namespace.branch_head(adapter, "dev")
+  let assert Ok(_) = adapter.delete(ns_ref)
+  case cli_run.branch_scope_note(adapter, Some("dev"), target) {
+    Error(#(code, message)) -> {
+      code |> should.equal(cli_result.unresolvable)
+      string.contains(message, "namespace not found")
+      |> should.be_true
+    }
+    Ok(_) -> panic as "a dangling namespace was treated as nothing to say"
+  }
+}
+
 /// The CLI form only prints; it never fails a run whose branch exists.
 pub fn preflight_prints_and_passes_test() {
   let other = ref_tag("something-else")

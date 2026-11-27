@@ -164,9 +164,11 @@ pub fn branch_scope_note(
                     <> " the content)",
                   ))
               }
-            // The branch exists and its namespace is readable; a read failure
-            // here is reported by the run itself, not by a warning.
-            Error(_) -> Ok(None)
+            // branch_head already proved the pointer exists. A failure here is
+            // the namespace chunk: missing, corrupt, or unreadable. The later
+            // run would only report that as "definition unresolvable".
+            Error(reason) ->
+              Error(#(cli_result.unresolvable, "run: " <> reason))
           }
       }
   }
