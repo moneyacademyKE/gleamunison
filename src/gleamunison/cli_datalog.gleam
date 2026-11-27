@@ -1,5 +1,6 @@
 import gleam/int
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import gleamunison/elab_types
@@ -172,12 +173,8 @@ fn run_terms(
   case terms {
     [] -> Ok(#(string.join(list.reverse(out), "\n"), cache, defs))
     [term, ..rest] -> {
-      case term {
-        elab_types.SList([
-          elab_types.SLoc(elab_types.SVar("define"), _),
-          elab_types.SLoc(elab_types.SVar(name), _),
-          val,
-        ]) -> {
+      case define_form(term) {
+        Some(#(name, val)) -> {
           case repl_eval.handle_define(name, val, cache, defs) {
             Ok(#(nc, ndefs)) ->
               run_terms(
@@ -193,23 +190,7 @@ fn run_terms(
             Error(err) -> Error("define " <> name <> ": " <> err)
           }
         }
-        elab_types.SList([elab_types.SVar("define"), elab_types.SVar(name), val]) -> {
-          case repl_eval.handle_define(name, val, cache, defs) {
-            Ok(#(nc, ndefs)) ->
-              run_terms(
-                rest,
-                nc,
-                ndefs,
-                case echo_defines {
-                  True -> ["(defined " <> name <> ")", ..out]
-                  False -> out
-                },
-                echo_defines,
-              )
-            Error(err) -> Error("define " <> name <> ": " <> err)
-          }
-        }
-        _ -> {
+        None -> {
           case repl_eval.do_eval(term, "datalog_expr", cache, defs) {
             Ok(#(val_str, _, nc)) ->
               run_terms(rest, nc, defs, [val_str, ..out], echo_defines)
@@ -218,5 +199,22 @@ fn run_terms(
         }
       }
     }
+  }
+}
+
+/// Both define shapes the parser emits: a span-wrapped form and a bare
+/// form. The handler, the echo, and the error prefix live in one place.
+fn define_form(
+  term: elab_types.SurfaceTerm,
+) -> Option(#(String, elab_types.SurfaceTerm)) {
+  case term {
+    elab_types.SList([
+      elab_types.SLoc(elab_types.SVar("define"), _),
+      elab_types.SLoc(elab_types.SVar(name), _),
+      val,
+    ]) -> Some(#(name, val))
+    elab_types.SList([elab_types.SVar("define"), elab_types.SVar(name), val]) ->
+      Some(#(name, val))
+    _ -> None
   }
 }
