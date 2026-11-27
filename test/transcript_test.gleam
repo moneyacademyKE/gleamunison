@@ -163,6 +163,22 @@ pub fn to_json_escapes_control_characters_test() {
   entry.result_repr |> should.equal(nasty)
 }
 
+pub fn from_json_rejects_corrupt_base64_payload_test() {
+  // A structurally valid v2 tape whose blob is garbage used to raise badarg
+  // inside b64_to_term. from_json promises an Error, and a half-decoded tape
+  // is not a fallback.
+  let corrupt =
+    "[{\"ability\":\"m_abcd1234\",\"op\":0,\"args\":\"x\",\"result\":\"y\",\"seq\":0,\"args_b64\":\"!!!!\",\"result_b64\":\"!!!!\"}]"
+  transcript_json.from_json(corrupt)
+  |> should.equal(Error("transcript.from_json: corrupt base64 payload"))
+  // Legal base64 of bytes that are not an Erlang term: binary_to_term
+  // raises too, and that raise must take the same Error.
+  let bad_term =
+    "[{\"ability\":\"m_abcd1234\",\"op\":0,\"args\":\"x\",\"result\":\"y\",\"seq\":0,\"args_b64\":\"AAAA\",\"result_b64\":\"AAAA\"}]"
+  transcript_json.from_json(bad_term)
+  |> should.equal(Error("transcript.from_json: corrupt base64 payload"))
+}
+
 pub fn from_json_still_reads_legacy_raw_control_characters_test() {
   // Pre-fix tapes carry raw tabs (the old escaper missed them); the reader
   // stays lenient so old audit files still load and replay.

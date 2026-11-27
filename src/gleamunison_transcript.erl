@@ -76,12 +76,18 @@ pb_stop(Token) ->
 %% Faithful serialization of raw captured values: term_to_binary under
 %% base64, so a tape file carries everything replay needs. b64_to_term
 %% decodes with [safe]: a tape is data a user hands back to the runtime,
-%% and must never mint new atoms.
+%% and must never mint new atoms. A corrupt blob is an error, not a crash:
+%% base64:decode and binary_to_term both raise badarg, and a tape file is
+%% user input.
 term_to_b64(Term) ->
     base64:encode(term_to_binary(Term)).
 
 b64_to_term(B64) ->
-    binary_to_term(base64:decode(B64), [safe]).
+    try binary_to_term(base64:decode(B64), [safe]) of
+        Term -> {ok, Term}
+    catch
+        _:_ -> {error, nil}
+    end.
 
 %% Replay a tape around a thunk: push one playback frame per ability key
 %% found in the entries, keyed exactly as the runtime keys handlers.
