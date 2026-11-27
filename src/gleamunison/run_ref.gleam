@@ -158,51 +158,19 @@ fn execute(
   branch: String,
   args: List(Dynamic),
 ) -> Result(Dynamic, RunError) {
-  let cb = codebase.with_adapter(adapter)
-  use definition <- result.try(
-    codebase.get(cb, ref)
-    |> result.map_error(fn(error) { read_error(ref, error) }),
-  )
-  case definition {
-    ast.TermDef(term: _, typ: typ) -> {
-      // A function is a value: arity comes from the declared type, and calling
-      // it is one apply per argument. Supplying the wrong count is refused
-      // here, before any dependency work, so a value cannot be "called".
-      let expected = arity_of(typ)
-      let supplied = list.length(args)
-      case expected == supplied {
-        False -> Error(ArityUnavailable(ref, expected, supplied))
-        True -> {
-          // The baseline environment first: ability declarations and the
-          // builtin names (`+`, `eq?`, ...) are forwarding modules the
-          // elaborator references by name, exactly as the REPL and `verify`
-          // establish them. Without it a stored definition that adds two
-          // numbers looks like it depends on a missing definition.
-          let _ =
-            repl_eval.bootstrap_defs(
-              verify.get_init_defs(),
-              types.empty_cache(),
-            )
-          use names <- result.try(
-            name_snapshot.read(adapter, branch)
-            |> result.map_error(fn(reason) { Unreadable(ref, reason) }),
-          )
-          use ld <- result.try(run_closure.resolve_definition(
-            loader.new_loader(),
-            cb,
-            ref,
-            definition,
-            [],
-            names,
-          ))
-          let _ = ld
-          call_eval_ffi(compile.module_name_for(ref), args)
-          |> result.map_error(fn(reason) { EvaluationFailed(ref, reason) })
-        }
-      }
+  use #(definition, typ) <- result.try(term_type(adapter, ref))
+  // A function is a value: arity comes from the declared type, and calling
+  // it is one apply per argument. Supplying the wrong count is refused
+  // here, before any dependency work, so a value cannot be "called".
+  let expected = arity_of(typ)
+  let supplied = list.length(args)
+  case expected == supplied {
+    False -> Error(ArityUnavailable(ref, expected, supplied))
+    True -> {
+      use _ <- result.try(prepared_closure(adapter, ref, branch, definition))
+      call_eval_ffi(compile.module_name_for(ref), args)
+      |> result.map_error(fn(reason) { EvaluationFailed(ref, reason) })
     }
-    ast.TypeDef(_) -> Error(NotExecutable(ref, "a type definition"))
-    ast.AbilityDecl(_) -> Error(NotExecutable(ref, "an ability declaration"))
   }
 }
 
@@ -232,39 +200,66 @@ pub fn inspect_function_on_branch(
   ref: DefinitionRef,
   branch: String,
 ) -> Result(FunctionInfo, RunError) {
+  use #(definition, typ) <- result.try(term_type(adapter, ref))
+  use _ <- result.try(prepared_closure(adapter, ref, branch, definition))
+  use exports <- result.try(
+    loader.exports(ref)
+    |> result.map_error(fn(reason) { LoadFailed(ref, reason) }),
+  )
+  Ok(FunctionInfo(
+    module: compile.module_name_for(ref),
+    arity: arity_of(typ),
+    exports: exports,
+  ))
+}
+
+/// Steps shared by execute and inspect: the stored definition, then the
+/// refusal of anything that is not a term. A type and an ability stay two
+/// different sentences.
+fn term_type(
+  adapter: storage.StorageAdapter,
+  ref: DefinitionRef,
+) -> Result(#(ast.Definition, ast.Type), RunError) {
   let cb = codebase.with_adapter(adapter)
   use definition <- result.try(
     codebase.get(cb, ref)
     |> result.map_error(fn(error) { read_error(ref, error) }),
   )
   case definition {
-    ast.TermDef(typ: typ, ..) -> {
-      let _ =
-        repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
-      use names <- result.try(
-        name_snapshot.read(adapter, branch)
-        |> result.map_error(fn(reason) { Unreadable(ref, reason) }),
-      )
-      use ld <- result.try(run_closure.resolve_definition(
-        loader.new_loader(),
-        cb,
-        ref,
-        definition,
-        [],
-        names,
-      ))
-      let _ = ld
-      use exports <- result.try(
-        loader.exports(ref)
-        |> result.map_error(fn(reason) { LoadFailed(ref, reason) }),
-      )
-      Ok(FunctionInfo(
-        module: compile.module_name_for(ref),
-        arity: arity_of(typ),
-        exports: exports,
-      ))
-    }
+    ast.TermDef(typ: typ, ..) -> Ok(#(definition, typ))
     ast.TypeDef(_) -> Error(NotExecutable(ref, "a type definition"))
     ast.AbilityDecl(_) -> Error(NotExecutable(ref, "an ability declaration"))
   }
+}
+
+/// The baseline, the branch names, and the loaded closure. bootstrap_defs
+/// returns a tuple and prints through a failure, so the result is discarded
+/// exactly as both callers discarded it. The loader value is unused once
+/// the module is in the runtime.
+fn prepared_closure(
+  adapter: storage.StorageAdapter,
+  ref: DefinitionRef,
+  branch: String,
+  definition: ast.Definition,
+) -> Result(Nil, RunError) {
+  let cb = codebase.with_adapter(adapter)
+  // Ability declarations and the builtin names (`+`, `eq?`, ...) are
+  // forwarding modules the elaborator references by name, exactly as the
+  // REPL and `verify` establish them. Without them a stored definition
+  // that adds two numbers looks like it depends on a missing definition.
+  let _ = repl_eval.bootstrap_defs(verify.get_init_defs(), types.empty_cache())
+  use names <- result.try(
+    name_snapshot.read(adapter, branch)
+    |> result.map_error(fn(reason) { Unreadable(ref, reason) }),
+  )
+  use ld <- result.try(run_closure.resolve_definition(
+    loader.new_loader(),
+    cb,
+    ref,
+    definition,
+    [],
+    names,
+  ))
+  let _ = ld
+  Ok(Nil)
 }
