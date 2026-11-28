@@ -75,37 +75,14 @@ pub fn purge(
       )
     }),
   )
-  // Bytes are shared by every branch; the snapshot above is one branch. A
-  // ref still bound elsewhere is a reason not to remove it, whatever the
-  // selected branch says.
-  use _ <- result.try(
-    store_deps.branches_binding_elsewhere(adapter, ref, branch)
-    |> result.map_error(fn(error) {
-      #(
-        cli_result.refused,
-        "purge: cannot read branch bindings: "
-          <> store_deps.describe_dependency_error(error),
-      )
-    })
-    |> result.try(fn(held) {
-      case held {
-        [] -> Ok(Nil)
-        _ ->
-          Error(#(
-            cli_result.refused,
-            "purge: "
-              <> short_ref_hex(ref)
-              <> " is still bound on "
-              <> store_deps.describe_branch_bindings(held)
-              <> "\npurge: bytes are shared by every branch; retract it there first",
-          ))
-      }
-    }),
-  )
   let outside = dependency_snapshot.dependents(snapshot, ref)
   case outside {
     [] -> {
       let removal = dependency_snapshot.exclusive_closure(snapshot, ref)
+      // Bytes are shared by every branch. The closure is the removal set,
+      // so every member answers the branch-binding question before the
+      // report or deletion can use that set.
+      use _ <- result.try(removal_is_free(adapter, branch, removal))
       let report = describe_set(snapshot, removal)
       case confirmed {
         False ->
@@ -146,6 +123,42 @@ pub fn purge(
           <> "\npurge: retract or purge those first",
       ))
   }
+}
+
+/// One branch-binding answer for the whole removal set. The first held ref
+/// or failed scan refuses; neither answer reaches a write.
+fn removal_is_free(
+  adapter: storage.StorageAdapter,
+  branch: String,
+  removal: List(DefinitionRef),
+) -> Result(Nil, #(Int, String)) {
+  use _ <- result.try(
+    list.try_fold(removal, Nil, fn(_, member) {
+      use held <- result.try(
+        store_deps.branches_binding_elsewhere(adapter, member, branch)
+        |> result.map_error(fn(error) {
+          #(
+            cli_result.refused,
+            "purge: cannot read branch bindings: "
+              <> store_deps.describe_dependency_error(error),
+          )
+        }),
+      )
+      case held {
+        [] -> Ok(Nil)
+        _ ->
+          Error(#(
+            cli_result.refused,
+            "purge: "
+              <> short_ref_hex(member)
+              <> " is still bound on "
+              <> store_deps.describe_branch_bindings(held)
+              <> "\npurge: bytes are shared by every branch; retract it there first",
+          ))
+      }
+    }),
+  )
+  Ok(Nil)
 }
 
 fn exists(

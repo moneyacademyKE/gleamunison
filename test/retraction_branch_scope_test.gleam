@@ -204,3 +204,111 @@ pub fn an_unbound_name_is_still_refused_test() {
     }
   }
 }
+
+fn pair() {
+  let adapter = storage.inmemory()
+  let leaf = ast.TermDef(ast.Int(1), ast.Builtin(ast.IntType))
+  let leaf_ref = Ref(codebase.hash_of_definition(leaf))
+  let root = ast.TermDef(ast.RefTo(leaf_ref), ast.Builtin(ast.IntType))
+  let root_ref = Ref(codebase.hash_of_definition(root))
+  let assert Ok(_) =
+    codebase.insert(
+      codebase.with_adapter(adapter),
+      ast.Unit(root_ref, [#(leaf_ref, leaf), #(root_ref, root)]),
+    )
+  #(adapter, root_ref, leaf_ref)
+}
+
+fn bind(adapter, branch: String, name: String, ref) -> Nil {
+  let assert Ok(_) =
+    namespace.commit(
+      adapter,
+      branch,
+      namespace.set(namespace.empty(), name, ref),
+    )
+  Nil
+}
+
+fn held_leaf() {
+  let #(adapter, root_ref, leaf_ref) = pair()
+  bind(adapter, "main", "root", root_ref)
+  bind(adapter, "dev", "shared_leaf", leaf_ref)
+  #(adapter, root_ref, leaf_ref)
+}
+
+/// A dry run reports the whole removal set. A leaf bound on another branch
+/// belongs in that report as a refusal, not as something purge would delete.
+pub fn purge_dry_run_refuses_a_held_exclusive_leaf_test() {
+  let #(adapter, root_ref, _) = held_leaf()
+  let path = index_file("root", root_ref)
+  case cli_purge.purge(adapter, path, root_ref, "main", False) {
+    Ok(_) -> panic as "dry run offered to remove a leaf another branch binds"
+    Error(#(code, message)) -> {
+      code |> should.equal(cli_result.refused)
+      string.contains(message, "dev") |> should.be_true
+      string.contains(message, "shared_leaf") |> should.be_true
+      let assert Ok(_) = simplifile.delete(path)
+    }
+  }
+}
+
+/// Confirmation does not widen the decision: the same held leaf refuses before
+/// main, dev, the index, or either definition changes.
+pub fn purge_confirmation_preserves_a_held_exclusive_leaf_test() {
+  let #(adapter, root_ref, leaf_ref) = held_leaf()
+  let path = index_file("root", root_ref)
+  let assert Ok(index) = simplifile.read(path)
+  let assert Ok(main) = namespace.load_current(adapter, "main")
+  let assert Ok(dev) = namespace.load_current(adapter, "dev")
+  let assert Ok(refs) = adapter.list_refs()
+  case cli_purge.purge(adapter, path, root_ref, "main", True) {
+    Ok(_) -> panic as "confirmed purge removed a leaf another branch binds"
+    Error(#(code, message)) -> {
+      code |> should.equal(cli_result.refused)
+      string.contains(message, "dev") |> should.be_true
+      string.contains(message, "shared_leaf") |> should.be_true
+    }
+  }
+  simplifile.read(path) |> should.equal(Ok(index))
+  namespace.load_current(adapter, "main") |> should.equal(Ok(main))
+  namespace.load_current(adapter, "dev") |> should.equal(Ok(dev))
+  adapter.list_refs() |> should.equal(Ok(refs))
+  let assert Ok(Some(_)) = adapter.lookup(root_ref)
+  let assert Ok(Some(_)) = adapter.lookup(leaf_ref)
+  let assert Ok(_) = simplifile.delete(path)
+}
+
+/// Releasing the other branch changes the answer. The same root and leaf can
+/// then leave together.
+pub fn purge_proceeds_after_the_other_branch_releases_the_leaf_test() {
+  let #(adapter, root_ref, leaf_ref) = held_leaf()
+  let assert Ok(_) = namespace.commit(adapter, "dev", namespace.empty())
+  let path = index_file("root", root_ref)
+  let assert Ok(message) =
+    cli_purge.purge(adapter, path, root_ref, "main", True)
+  string.contains(message, "removed") |> should.be_true
+  adapter.lookup(root_ref) |> should.equal(Ok(None))
+  adapter.lookup(leaf_ref) |> should.equal(Ok(None))
+  let assert Ok(_) = simplifile.delete(path)
+}
+
+/// A branch scan that fails while checking the removal set is a refusal. It
+/// is not permission to print or perform the deletion.
+pub fn purge_refuses_when_a_removal_member_binding_scan_fails_test() {
+  let #(adapter, root_ref, leaf_ref) = held_leaf()
+  let path = index_file("root", root_ref)
+  let failed =
+    storage.StorageAdapter(..adapter, list_refs: fn() {
+      Error(storage.IoError("branch scan failed"))
+    })
+  case cli_purge.purge(failed, path, root_ref, "main", False) {
+    Ok(_) -> panic as "a failed branch scan became a dry-run deletion"
+    Error(#(code, message)) -> {
+      code |> should.equal(cli_result.refused)
+      string.contains(message, "branch scan failed") |> should.be_true
+    }
+  }
+  let assert Ok(Some(_)) = adapter.lookup(root_ref)
+  let assert Ok(Some(_)) = adapter.lookup(leaf_ref)
+  let assert Ok(_) = simplifile.delete(path)
+}
