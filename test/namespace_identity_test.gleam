@@ -42,6 +42,18 @@ pub fn branch_read_checks_embedded_name_test() {
   namespace.branch_head(adapter, "main") |> should.be_error
 }
 
+/// history shares the pointer rule: a cell naming another branch is refused,
+/// not walked.
+pub fn history_refuses_foreign_pointer_test() {
+  let adapter = storage.inmemory()
+  let assert Ok(_) = namespace.commit(adapter, "other", namespace.empty())
+  let assert Ok(Some(bytes)) =
+    adapter.lookup(namespace.branch_pointer_ref("other"))
+  let assert Ok(_) = adapter.insert(namespace.branch_pointer_ref("main"), bytes)
+  namespace.history(adapter, "main")
+  |> should.equal(Error("corrupt branch head or branch identity mismatch"))
+}
+
 pub fn import_storage_failure_never_publishes_pointer_test() {
   let src = storage.inmemory()
   let dst = storage.inmemory()

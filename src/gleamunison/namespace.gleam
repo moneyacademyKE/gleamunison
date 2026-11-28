@@ -153,14 +153,24 @@ fn read_head(
   branch: String,
 ) -> Result(Option(#(Int, DefinitionRef, DefinitionRef)), String) {
   case adapter.lookup(branch_pointer_ref(branch)) {
-    Ok(Some(bytes)) ->
-      case namespace_codec.parse_head(bytes) {
-        Ok(#(name, seq, ns_ref, _)) if name == branch && seq > 0 ->
-          Ok(Some(#(seq, ns_ref, Ref(hash_bytes(bytes)))))
-        _ -> Error("corrupt branch head or branch identity mismatch")
-      }
+    Ok(Some(bytes)) -> {
+      use #(seq, ns_ref) <- result.try(valid_head(branch, bytes))
+      Ok(Some(#(seq, ns_ref, Ref(hash_bytes(bytes)))))
+    }
     Ok(None) -> Ok(None)
     Error(error) -> Error(storage.describe_error(error))
+  }
+}
+
+/// A pointer cell names this branch at a positive sequence, or it is refused.
+fn valid_head(
+  branch: String,
+  bytes: BitArray,
+) -> Result(#(Int, DefinitionRef), String) {
+  case namespace_codec.parse_head(bytes) {
+    Ok(#(name, seq, ns_ref, _)) if name == branch && seq > 0 ->
+      Ok(#(seq, ns_ref))
+    _ -> Error("corrupt branch head or branch identity mismatch")
   }
 }
 
@@ -196,20 +206,17 @@ pub fn history(
   case adapter.lookup(branch_pointer_ref(branch)) {
     Error(error) -> Error(storage.describe_error(error))
     Ok(None) -> Ok([])
-    Ok(Some(bytes)) ->
-      case namespace_codec.parse_head(bytes) {
-        Ok(#(name, seq, _ns_ref, _)) if name == branch && seq > 0 -> {
-          use chain <- result.try(walk_head_chain(adapter, bytes, []))
-          Ok(
-            list.reverse(chain)
-            |> list.map(fn(h) {
-              let #(_, cseq, cns, _, _) = h
-              #(cseq, cns)
-            }),
-          )
-        }
-        _ -> Error("corrupt branch head or branch identity mismatch")
-      }
+    Ok(Some(bytes)) -> {
+      use _ <- result.try(valid_head(branch, bytes))
+      use chain <- result.try(walk_head_chain(adapter, bytes, []))
+      Ok(
+        list.reverse(chain)
+        |> list.map(fn(h) {
+          let #(_, cseq, cns, _, _) = h
+          #(cseq, cns)
+        }),
+      )
+    }
   }
 }
 
