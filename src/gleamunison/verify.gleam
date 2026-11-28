@@ -191,7 +191,10 @@ pub fn load_defs_file_scoped(
   Ok(#(c, defs, names))
 }
 
-fn defined_names(terms: List(SurfaceTerm), acc: List(String)) -> List(String) {
+pub fn defined_names(
+  terms: List(SurfaceTerm),
+  acc: List(String),
+) -> List(String) {
   case terms {
     [] -> list.reverse(acc)
     [term, ..rest] ->
