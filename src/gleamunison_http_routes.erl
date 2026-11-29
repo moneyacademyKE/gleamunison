@@ -1,6 +1,6 @@
 -module(gleamunison_http_routes).
 -export([handle_eval_route/2, handle_define_route/2, handle_browse_route/1,
-         handle_mcp_route/2, serve_static/2, handle_status_route/1, handle_static_file/2, handle_sse_route/1,
+         handle_mcp_route/2, serve_static/2, handle_status_route/1, handle_sse_route/1,
          handle_processes_route/1, handle_sync_status_route/1,
          handle_logs_route/1, handle_observability_route/1,
          handle_traces_route/1, handle_trace_detail_route/2, handle_app_route/3]).
