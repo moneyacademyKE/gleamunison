@@ -3,7 +3,10 @@
 
 encode(Term) ->
     try
-        {ok, iolist_to_binary(build_json(Term))}
+        %% OTP json:encode is the one encoder. The hand-rolled copy escaped
+        %% through gleamunison_ffi:json_quote and printed floats in a shape
+        %% no caller asserted (bk-9303).
+        {ok, iolist_to_binary(json:encode(Term))}
     catch
         error:Reason:Stack ->
             %% Name the real failure: a swallowed reason is a debugging
@@ -36,24 +39,3 @@ erl_to_gleam(Value) when is_map(Value) ->
 
 is_proplist([{K, _} | _]) when is_binary(K); is_list(K); is_atom(K) -> true;
 is_proplist(_) -> false.
-
-build_json(Value) when is_integer(Value) -> integer_to_binary(Value);
-build_json(Value) when is_float(Value) -> float_to_binary(Value);
-build_json(Value) when is_binary(Value) ->
-    %% The FFI escaper is the single owner (quotes included): it escapes
-    %% \r and every C0 control as \uXXXX, which the local escaper this
-    %% replaced passed through raw, producing invalid JSON (bk-5f59).
-    gleamunison_ffi:json_quote(Value);
-build_json(true) -> <<"true">>;
-build_json(false) -> <<"false">>;
-build_json(null) -> <<"null">>;
-build_json(Value) when is_list(Value) ->
-    Parts = [build_json(V) || V <- Value],
-    <<$[, (iolist_to_binary(lists:join(<<",">>, Parts)))/binary, $]>>;
-build_json(Value) when is_map(Value) ->
-    Parts = [begin
-        KJson = gleamunison_ffi:json_quote(K),
-        VJson = build_json(V),
-        <<KJson/binary, $:, VJson/binary>>
-    end || {K, V} <- maps:to_list(Value)],
-    <<${, (iolist_to_binary(lists:join(<<",">>, Parts)))/binary, $}>>.
