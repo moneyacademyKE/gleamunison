@@ -2,7 +2,7 @@
 -behaviour(supervisor).
 -export([start_link/0, init/1, start_http/1, start_mcp/1, start_sync/0,
          start_web_session/1, start_db/0, stop_http/0, stop_mcp/0, stop_web_session/0,
-         stop_db/0, stop/0]).
+         stop_db/0]).
 
 start_link() ->
     supervisor:start_link({local, ?MODULE}, ?MODULE, []).
@@ -64,18 +64,6 @@ stop_http() ->
 stop_mcp() -> stop_child(mcp).
 stop_web_session() -> stop_child(web_session).
 stop_db() -> stop_child(db).
-
-stop() ->
-    case whereis(?MODULE) of
-        undefined -> ok;
-        Pid ->
-            Ref = erlang:monitor(process, Pid),
-            exit(Pid, shutdown),
-            receive
-                {'DOWN', Ref, process, Pid, _} -> ok
-            after 5000 -> timeout
-            end
-    end.
 
 ensure_started() ->
     case whereis(?MODULE) of
