@@ -91,7 +91,10 @@ fn dispatch(cmd: String, param: String) -> Nil {
         Ok(n) -> n
         Error(_) -> 8080
       }
-      http.start_server(port)
+      case http.start_server(port) {
+        Ok(Nil) -> Nil
+        Error(err) -> cli_result.fail("ERROR: " <> err)
+      }
     }
     "demo" -> print_help()
     "repl" -> repl.start_repl_loading([])

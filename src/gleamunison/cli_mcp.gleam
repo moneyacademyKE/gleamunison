@@ -18,8 +18,10 @@ pub fn command(args: List(String)) -> Result(Nil, String) {
           io.println(
             "MCP endpoint: http://localhost:" <> int.to_string(port) <> "/mcp",
           )
-          http.start_server(port)
-          Ok(Nil)
+          case http.start_server(port) {
+            Ok(Nil) -> Ok(Nil)
+            Error(err) -> Error("mcp: " <> err)
+          }
         }
       }
   }

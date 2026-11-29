@@ -11,6 +11,12 @@ fn readiness_fixture(mode: Int) -> Bool
 @external(erlang, "gleamunison_health_test", "http_fixture")
 fn http_fixture(mode: Int, path: String) -> Result(#(Int, String), String)
 
+@external(erlang, "gleamunison_health_test", "invalid_store_refusal_fixture")
+fn invalid_store_refusal_fixture() -> Bool
+
+@external(erlang, "gleamunison_health_test", "http_wrapper_refusal_fixture")
+fn http_wrapper_refusal_fixture() -> Bool
+
 fn parse_json(body: String, decoder: decode.Decoder(a)) -> Result(a, Nil) {
   use value <- result.try(
     json.decode(bit_array.from_string(body)) |> result.replace_error(Nil),
@@ -111,4 +117,12 @@ pub fn stalled_real_mcp_session_has_a_bounded_failure_test() {
 pub fn liveness_is_independent_of_readiness_test() {
   let assert Ok(#(status, _)) = http_fixture(0, "/api/live")
   status |> should.equal(200)
+}
+
+pub fn unopenable_dets_refuses_startup_test() {
+  invalid_store_refusal_fixture() |> should.be_true
+}
+
+pub fn http_wrapper_surfaces_startup_refusal_test() {
+  http_wrapper_refusal_fixture() |> should.be_true
 }

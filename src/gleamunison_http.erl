@@ -1,6 +1,6 @@
 -module(gleamunison_http).
 -behaviour(gen_server).
--export([start_link/1, start_server/1, stop_server/0, drain/1, init/1, handle_call/3,
+-export([start_link/1, start_server/1, start_server_result/1, stop_server/0, drain/1, init/1, handle_call/3,
          handle_cast/2, handle_info/2, terminate/2, worker_count/1, ensure_storage/0]).
 
 -define(MAX_BODY_BYTES, 1048576).
@@ -12,13 +12,26 @@ start_link(Port) when is_integer(Port) ->
     gen_server:start_link(?MODULE, Port, []).
 
 start_server(Port) when is_integer(Port) ->
-    ensure_storage(),
-    ensure_web_session(),
-    ensure_sync_listener(),
-    case gleamunison_runtime_sup:start_http(Port) of
-        {ok, Pid} -> wait_for_server(Pid), ok;
-        {error, {already_started, Pid}} -> wait_for_server(Pid), ok;
+    case ensure_storage() of
+        ok ->
+            ensure_web_session(),
+            ensure_sync_listener(),
+            case gleamunison_runtime_sup:start_http(Port) of
+                {ok, Pid} -> wait_for_server(Pid), ok;
+                {error, {already_started, Pid}} -> wait_for_server(Pid), ok;
+                {error, Reason} -> {error, Reason}
+            end;
         {error, Reason} -> {error, Reason}
+    end.
+
+%% Gleam callers need a Result. start_server/1 stays the Erlang contract the
+%% existing boundary tests call; this maps its refusal into {ok, nil} | {error, Binary}.
+start_server_result(Port) when is_integer(Port) ->
+    case start_server(Port) of
+        ok -> {ok, nil};
+        {error, {storage_error, Message}} when is_binary(Message) ->
+            {error, Message};
+        {error, Reason} -> {error, iolist_to_binary(io_lib:format("~p", [Reason]))}
     end.
 
 %% One node, one store. This used to open a fresh in-memory ETS table, which
@@ -36,24 +49,18 @@ open_store() ->
     case try gleamunison@cli_lifecycle:resolve_store_path() of
         Result -> Result
     catch
-        _:_ -> {error, store_path_unavailable}
+        _:_ -> {error, <<"store path unavailable">>}
     end of
         {ok, Path} ->
             _ = filelib:ensure_dir(binary_to_list(Path)),
             case gleamunison_storage:dets_new(Path) of
                 {ok, _} -> ok;
-                _ -> in_memory()
+                {error, Reason} -> {error, Reason}
             end;
-        %% No resolvable path (or a store that will not open): the server still
-        %% has to boot, and an in-memory store is the honest degradation.
-        _ -> in_memory()
-    end.
-
-in_memory() ->
-    try gleamunison_storage:new() of
-        _ -> ok
-    catch
-        _:_ -> ok
+        %% A configured DETS store that cannot be opened is not a reason to
+        %% silently run on volatile ETS. Refuse so readiness and the operator
+        %% see the storage error instead of a healthy empty store.
+        {error, Reason} -> {error, Reason}
     end.
 
 %% A peer is a listener plus a store. `sync <host:port>` has always been able

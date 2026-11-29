@@ -1,5 +1,6 @@
 -module(gleamunison_health_test).
--export([readiness_fixture/1, http_fixture/2]).
+-export([readiness_fixture/1, http_fixture/2, invalid_store_refusal_fixture/0,
+         http_wrapper_refusal_fixture/0]).
 
 readiness_fixture(Mode) ->
     with_mode(Mode, fun() -> gleamunison_readiness:ready() end).
@@ -149,4 +150,54 @@ registered_port() ->
                 {error, _} -> undefined
             end;
         undefined -> undefined
+    end.
+
+%% An unopenable configured DETS path must refuse startup instead of silently
+%% substituting volatile ETS and reporting storage_ready.
+invalid_store_refusal_fixture() ->
+    refuse_unopenable(fun(Port) ->
+        case gleamunison_http:start_server(Port) of
+            {error, _} ->
+                case gen_tcp:connect({127, 0, 0, 1}, Port, [], 100) of
+                    {error, _} -> true;
+                    {ok, Socket} ->
+                        ok = gen_tcp:close(Socket),
+                        error(unexpected_listener)
+                end;
+            Other -> error({unexpected_start_result, Other})
+        end
+    end).
+
+%% The Gleam HTTP wrapper must preserve that refusal as a Result, rather than
+%% converting the bad store into successful startup.
+http_wrapper_refusal_fixture() ->
+    refuse_unopenable(fun(Port) ->
+        case 'gleamunison@http':start_server(Port) of
+            {error, Reason} when is_binary(Reason) -> true;
+            Other -> error({unexpected_wrapper_result, Other})
+        end
+    end).
+
+refuse_unopenable(Fun) ->
+    Old = persistent_term:get({gleamunison, active_storage}, undefined),
+    OldDir = os:getenv("GLEAMUNISON_STORE_DIR"),
+    Rel = gleamunison_cas_test:scratch_path(),
+    {ok, Cwd} = file:get_cwd(),
+    Path = list_to_binary(filename:join(Cwd, binary_to_list(Rel))),
+    ok = filelib:ensure_dir(binary_to_list(Path)),
+    ok = file:write_file(Path, <<"not a directory">>),
+    true = os:putenv("GLEAMUNISON_STORE_DIR", binary_to_list(Path)),
+    persistent_term:erase({gleamunison, active_storage}),
+    Port = free_port(),
+    try Fun(Port)
+    after
+        case Old of
+            undefined -> persistent_term:erase({gleamunison, active_storage});
+            _ -> persistent_term:put({gleamunison, active_storage}, Old)
+        end,
+        case OldDir of
+            false -> os:unsetenv("GLEAMUNISON_STORE_DIR");
+            _ -> os:putenv("GLEAMUNISON_STORE_DIR", OldDir)
+        end,
+        {ok, nil} = gleamunison_storage:dets_delete_file(Path)
     end.
