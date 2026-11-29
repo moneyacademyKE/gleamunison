@@ -139,6 +139,22 @@ test_ffi_io_coverage() ->
     _ = gleamunison_ffi_io:compute_diff(nonexistent_peer),
     application:stop(mnesia),
 
+    %% A list that fails is an error. It is not the empty offer a node
+    %% with nothing to serve would make. Restore before the assertion so
+    %% a mismatch cannot leak the broken store into the next test.
+    persistent_term:put({gleamunison, active_storage}, {dets, not_an_open_table}),
+    Broken = rescue(fun() ->
+        {error, _} = gleamunison_ffi_io:local_content_refs(),
+        {error, _} = gleamunison_ffi_io:evidence_for_subjects([<<"x">>]),
+        {error, _} = gleamunison_ffi_io:compute_diff(nonexistent_peer),
+        ok
+    end),
+    case OldActive of
+        undefined -> persistent_term:erase({gleamunison, active_storage});
+        _ -> persistent_term:put({gleamunison, active_storage}, OldActive)
+    end,
+    {ok, ok} = Broken,
+
     %% Restore active storage
     case OldActive of
         undefined -> persistent_term:erase({gleamunison, active_storage});

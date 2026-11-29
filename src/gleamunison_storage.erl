@@ -6,7 +6,7 @@
     partitioned_dets_new/1, partitioned_dets_insert/3, partitioned_dets_lookup/2, partitioned_dets_delete/2,
     partitioned_dets_list_refs/1, partitioned_dets_close/1, partitioned_dets_delete_file/1,
     mnesia_new/1, mnesia_insert/3, mnesia_lookup/2, mnesia_delete/2, mnesia_list_refs/1, mnesia_close/1,
-    test_make_ref/1, get_open_dets_count/1, active/0
+    test_make_ref/1, get_open_dets_count/1, active/0, list_active_refs/0
 ]).
 
 new() ->
@@ -51,6 +51,19 @@ active() ->
     case persistent_term:get({gleamunison, active_storage}, undefined) of
         undefined -> {error, <<"no_active_storage">>};
         Backend -> {ok, Backend}
+    end.
+
+%% Refs in the open store. No store is an empty offer: there is nothing to
+%% serve. A list that fails is an error, and the caller says so instead of
+%% offering the empty list a node with nothing would offer.
+list_active_refs() ->
+    case persistent_term:get({gleamunison, active_storage}, undefined) of
+        undefined -> {ok, []};
+        {ets, Tab} -> list_refs(Tab);
+        {dets, Tab} -> dets_list_refs(Tab);
+        {partitioned_dets, Tab} -> partitioned_dets_list_refs(Tab);
+        {mnesia, Tab} -> mnesia_list_refs(Tab);
+        Other -> err({unknown_active_storage, Other})
     end.
 
 dets_new(Path) ->

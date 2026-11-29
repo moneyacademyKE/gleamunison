@@ -201,8 +201,7 @@ dispatch({SelfName, {send_refs, Refs}}) when is_binary(SelfName), is_list(Refs) 
     ok;
 
 dispatch({SelfName, {receive_diff, _Refs}}) when is_binary(SelfName) ->
-    Diff = gleamunison_ffi_io:compute_diff(SelfName),
-    {ok, Diff};
+    gleamunison_ffi_io:compute_diff(SelfName);
 
 dispatch({_SelfName, {request_defs, Refs}}) when is_list(Refs) ->
     Defs = gleamunison_ffi_io:fetch_defs_binary(Refs),
@@ -211,8 +210,7 @@ dispatch({_SelfName, {request_defs, Refs}}) when is_list(Refs) ->
 %% Attestations are content, not definitions: a closure fetch carries the defs a
 %% manifest names, and the evidence that admits them travels by subject.
 dispatch({_SelfName, {request_evidence, Subjects}}) when is_list(Subjects) ->
-    Records = gleamunison_ffi_io:evidence_for_subjects(Subjects),
-    {ok, Records};
+    gleamunison_ffi_io:evidence_for_subjects(Subjects);
 
 dispatch({_SelfName, {push_defs, Defs}}) when is_list(Defs) ->
     gleamunison_ffi_io:receive_pushed_defs(Defs);

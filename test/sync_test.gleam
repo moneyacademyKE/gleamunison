@@ -70,7 +70,7 @@ pub fn shandle_unknown_ability_errors_test() {
 }
 
 @external(erlang, "gleamunison_ffi_io", "local_content_refs")
-fn ffi_local_content_refs() -> List(String)
+fn ffi_local_content_refs() -> Result(List(String), String)
 
 /// A store holds content and mutable pointers in the same key/value table. The
 /// branch namespace and its head are pointers: their values are metadata and
@@ -89,7 +89,7 @@ pub fn sync_offers_content_and_not_pointer_cells_test() {
   let pointer_key = hash_bytes(<<"pointer-cell">>)
   let assert Ok(_) = adapter.insert(Ref(pointer_key), <<"head:1:bWFpbg">>)
 
-  let advertised = ffi_local_content_refs()
+  let assert Ok(advertised) = ffi_local_content_refs()
   advertised
   |> list.contains(identity.hash_to_debug_string(hash_of_definition(def)))
   |> should.equal(True)
@@ -115,7 +115,7 @@ pub fn sync_offers_attestations_as_content_test() {
   let pointer_key = hash_bytes(<<"namespace-cell">>)
   let assert Ok(_) = adapter.insert(Ref(pointer_key), <<"ns\n1\nZm9v">>)
 
-  let advertised = ffi_local_content_refs()
+  let assert Ok(advertised) = ffi_local_content_refs()
   advertised
   |> list.contains(identity.hash_to_debug_string(attestation_hash))
   |> should.equal(True)
@@ -144,7 +144,7 @@ pub fn evidence_is_fetched_by_subject_not_by_whole_store_test() {
   let assert Ok(_) = adapter.insert(Ref(hash_bytes(wanted)), wanted)
   let assert Ok(_) = adapter.insert(Ref(hash_bytes(other)), other)
 
-  let records = ffi_evidence_for_subjects([wanted_subject])
+  let assert Ok(records) = ffi_evidence_for_subjects([wanted_subject])
   list.length(records) |> should.equal(1)
   let assert [#(hex, bytes)] = records
   hex |> should.equal(identity.hash_to_debug_string(hash_bytes(wanted)))
@@ -154,7 +154,7 @@ pub fn evidence_is_fetched_by_subject_not_by_whole_store_test() {
 @external(erlang, "gleamunison_ffi_io", "evidence_for_subjects")
 fn ffi_evidence_for_subjects(
   subjects: List(String),
-) -> List(#(String, BitArray))
+) -> Result(List(#(String, BitArray)), String)
 
 fn b64(value: String) -> String {
   bit_array.base64_encode(bit_array.from_string(value), True)

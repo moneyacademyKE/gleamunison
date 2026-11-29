@@ -135,6 +135,7 @@ sync_receive_diff(NodeBin) ->
                 {ok, NodeAtom} ->
                     case rpc:call(NodeAtom, gleamunison_ffi_io, compute_diff, [node()]) of
                         {badrpc, Reason} -> {error, list_to_binary(io_lib:format("RPC failed: ~p", [Reason]))};
+                        {error, Reason} -> {error, Reason};
                         Res -> {ok, Res}
                     end;
                 {error, Reason} -> {error, Reason}
@@ -168,6 +169,7 @@ sync_request_evidence(NodeBin, Subjects) ->
                 {ok, NodeAtom} ->
                     case rpc:call(NodeAtom, ?MODULE, evidence_for_subjects, [Subjects]) of
                         {badrpc, Reason} -> {error, list_to_binary(io_lib:format("RPC failed: ~p", [Reason]))};
+                        {error, Reason} -> {error, Reason};
                         Res -> {ok, Res}
                     end;
                 {error, Reason} -> {error, Reason}
@@ -190,8 +192,11 @@ compute_diff(Peer) ->
         _:_ -> []
     end,
     PeerRefsSet = sets:from_list(PeerRefs),
-    LocalRefs = get_local_refs_hex(),
-    [R || R <- LocalRefs, not sets:is_element(R, PeerRefsSet)].
+    case get_local_refs_hex() of
+        {ok, LocalRefs} ->
+            {ok, [R || R <- LocalRefs, not sets:is_element(R, PeerRefsSet)]};
+        {error, Reason} -> storage_failure(Reason)
+    end.
 
 fetch_defs_binary(Refs) ->
     case persistent_term:get({gleamunison, active_storage}, undefined) of
@@ -270,18 +275,12 @@ storage_failure(Reason) ->
 %% of shipping the whole store.
 evidence_for_subjects(Subjects) when is_list(Subjects) ->
     Wanted = sets:from_list(Subjects),
-    case persistent_term:get({gleamunison, active_storage}, undefined) of
-        undefined -> [];
-        {Type, Tab} ->
-            RefsResult = case Type of
-                ets -> gleamunison_storage:list_refs(Tab);
-                dets -> gleamunison_storage:dets_list_refs(Tab);
-                partitioned_dets -> gleamunison_storage:partitioned_dets_list_refs(Tab);
-                mnesia -> gleamunison_storage:mnesia_list_refs(Tab)
-            end,
-            case RefsResult of
-                {ok, Refs} ->
-                    lists:filtermap(fun(Ref) ->
+    case gleamunison_storage:list_active_refs() of
+        {error, Reason} -> storage_failure(Reason);
+        {ok, Refs} ->
+            case persistent_term:get({gleamunison, active_storage}, undefined) of
+                {Type, Tab} ->
+                    {ok, lists:filtermap(fun(Ref) ->
                         case storage_lookup(Type, Tab, Ref) of
                             {ok, {some, Bytes}} ->
                                 case evidence_subject(Bytes) of
@@ -294,8 +293,8 @@ evidence_for_subjects(Subjects) when is_list(Subjects) ->
                                 end;
                             _ -> false
                         end
-                    end, Refs);
-                _ -> []
+                    end, Refs)};
+                undefined -> {ok, []}
             end
     end.
 
@@ -317,18 +316,13 @@ local_content_refs() ->
     get_local_refs_hex().
 
 get_local_refs_hex() ->
-    case persistent_term:get({gleamunison, active_storage}, undefined) of
-        undefined -> [];
-        {Type, Tab} ->
-            RefsResult = case Type of
-                ets -> gleamunison_storage:list_refs(Tab);
-                dets -> gleamunison_storage:dets_list_refs(Tab);
-                partitioned_dets -> gleamunison_storage:partitioned_dets_list_refs(Tab);
-                mnesia -> gleamunison_storage:mnesia_list_refs(Tab)
-            end,
-            case RefsResult of
-                {ok, Refs} -> [ref_to_hex(R) || R <- Refs, is_content_row(Type, Tab, R)];
-                _ -> []
+    case gleamunison_storage:list_active_refs() of
+        {error, Reason} -> storage_failure(Reason);
+        {ok, Refs} ->
+            case persistent_term:get({gleamunison, active_storage}, undefined) of
+                {Type, Tab} ->
+                    {ok, [ref_to_hex(R) || R <- Refs, is_content_row(Type, Tab, R)]};
+                undefined -> {ok, []}
             end
     end.
 
