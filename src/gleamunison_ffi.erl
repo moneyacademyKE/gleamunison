@@ -10,14 +10,12 @@
     to_dynamic/1,
     from_dynamic/1,
     rescue/1,
-    stdio_binary_mode/0, stdio_read_line/0, stdio_read_chars/1, stdio_write/1,
     deny_capability/2,
     corrupt_handler_stack/1, assert_throws_corrupted_stack/1,
     render_term/1, parse_term_arg/1, term_to_json/2, json_quote/1,
     argv_to_binary/1,
     test_soft_purge_scenario/0,
-    eval_expression/1,
-    load_dogfood_levels/1, load_dogfood_levels_resolved/0
+    load_dogfood_levels_resolved/0
 ]).
 
 hash_bytes(Bytes) when is_binary(Bytes) ->
@@ -37,34 +35,6 @@ rescue(F) when is_function(F, 0) ->
     catch
         Class:Reason -> {error, iolist_to_binary(io_lib:format("~p:~p", [Class, Reason]))}
     end.
-
-%% LSP stdio pump helpers. Binary mode matters: Content-Length counts
-%% bytes, and io in list mode would miscount UTF-8 beyond ASCII.
-stdio_binary_mode() ->
-    io:setopts(standard_io, [binary]),
-    nil.
-
-%% One header line (through \n), or {error, nil} on EOF.
-stdio_read_line() ->
-    case io:get_line(standard_io, '') of
-        eof -> {error, nil};
-        {error, _} -> {error, nil};
-        Bin when is_binary(Bin) -> {ok, Bin};
-        L when is_list(L) -> {ok, unicode:characters_to_binary(L)}
-    end.
-
-%% Exactly N bytes (the message body), or {error, nil} on EOF/short read.
-stdio_read_chars(N) ->
-    case io:get_chars(standard_io, '', N) of
-        eof -> {error, nil};
-        {error, _} -> {error, nil};
-        Bin when is_binary(Bin) -> {ok, Bin};
-        L when is_list(L) -> {ok, unicode:characters_to_binary(L)}
-    end.
-
-stdio_write(Bin) when is_binary(Bin) ->
-    io:put_chars(standard_io, Bin),
-    nil.
 
 compile_source(Source) when is_binary(Source) ->
     case erl_scan:string(binary_to_list(Source)) of
@@ -399,15 +369,6 @@ from_dynamic(X) -> X.
 %% error term so sandbox runners can catch it apart from unhandled_ability.
 deny_capability(AbilityKey, OpIdx) ->
     erlang:error({capability_denied, AbilityKey, OpIdx}).
-
-eval_expression(Expr) ->
-    gleamunison_ffi_io:eval_expression(Expr).
-
-load_dogfood_levels(Path) ->
-    case file:read_file(Path) of
-        {ok, Bin} -> parse_dogfood_levels(Bin);
-        {error, Reason} -> {error, list_to_binary(io_lib:format("File error: ~p", [Reason]))}
-    end.
 
 %% Resolution order: the escript archive, the packaged priv dir, then the
 %% repository copy. A missing file is an error, never an empty level list:
