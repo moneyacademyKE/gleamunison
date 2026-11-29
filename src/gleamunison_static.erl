@@ -1,5 +1,5 @@
 -module(gleamunison_static).
--export([resolve/1, read/1, asset_root/0]).
+-export([read/1]).
 
 %% Resolve once, beneath one asset root. OTP's safe_relative_path also checks
 %% symlinks; a lexical prefix alone does not contain filesystem traversal.
