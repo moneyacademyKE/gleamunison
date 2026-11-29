@@ -1,5 +1,5 @@
 -module(gleamunison_http_util).
--export([index_html/0, url_decode/1, escape_json/1, send_json/3, send_error/3, send_response/3, send_file_response/4, status_text/1, mime_type/1, notify_sse_eval/2, notify_sse_def/1, notify_sse_module/2, broadcast_sse/2]).
+-export([index_html/0, url_decode/1, escape_json/1, send_json/3, send_error/3, send_response/3, send_file_response/4, mime_type/1, notify_sse_eval/2, notify_sse_def/1, broadcast_sse/2]).
 
 index_html() ->
     <<"<!DOCTYPE html>
@@ -238,11 +238,6 @@ notify_sse_eval(Expr, Result) ->
 notify_sse_def(Name) ->
     Data = iolist_to_binary(io_lib:format("{\"name\":~ts}", [escape_json(Name)])),
     broadcast_sse(<<"definition_added">>, Data).
-
-notify_sse_module(ModName, Hash) ->
-    Data = iolist_to_binary(io_lib:format(
-        "{\"name\":\"~s\",\"hash\":\"~s\"}", [ModName, Hash])),
-    broadcast_sse(<<"module_loaded">>, Data).
 
 broadcast_sse(EventType, Data) ->
     case ets:whereis(gleamunison_sse_clients) of
