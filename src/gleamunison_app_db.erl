@@ -2,8 +2,7 @@
 %% from the definition CAS and is committed with one DETS insert and sync.
 -module(gleamunison_app_db).
 -behaviour(gen_server).
--export([start_link/0, transact/2, get/2, find/2, raise/1, with_path/2,
-         stop/0, application_path/0]).
+-export([start_link/0, transact/2, get/2, find/2, raise/1, with_path/2]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2]).
 
 -define(SERVER, ?MODULE).
@@ -38,8 +37,6 @@ with_path(Path, Fun) when is_binary(Path), is_function(Fun, 0) ->
     end.
 
 stop() -> gleamunison_runtime_sup:stop_db().
-
-application_path() -> configured_path().
 
 request(Message) ->
     case ensure_started() of
