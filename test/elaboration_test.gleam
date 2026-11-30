@@ -5,6 +5,7 @@ import gleamunison/elab_types.{
 }
 import gleamunison/elaborate as elab
 import gleamunison/identity.{Local, Ref, hash_bytes}
+import gleamunison/typecheck
 import gleamunison/types.{empty_cache}
 
 pub fn elaborate_first_def_test() {
@@ -58,7 +59,7 @@ pub fn typecheck_mismatch_test() {
     ast.Unit(root: ref, defs: [
       #(ref, ast.TermDef(term: ast.Int(42), typ: ast.Builtin(ast.FloatType))),
     ])
-  let assert Error(_) = elab.typecheck_unit(bad_unit, cache)
+  let assert Error(_) = typecheck.typecheck_unit(bad_unit, cache)
 }
 
 pub fn typedef_constructor_distinct_local_test() {

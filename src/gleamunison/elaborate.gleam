@@ -9,7 +9,6 @@ import gleamunison/elab_types.{
   SurfaceTypeDef, SurfaceUnit,
 }
 import gleamunison/identity.{type DefinitionRef, Local}
-import gleamunison/typecheck
 import gleamunison/types.{type TypeCache, CTType, TypeCache}
 
 /// identity owns the name-to-ref bytes; elaborate only needs the value.
@@ -103,11 +102,4 @@ pub fn elaborate_unit(
       Ok(#(ast.Unit(r, list.reverse(defs)), next_cache, ctx))
     Error(e) -> Error(e)
   }
-}
-
-pub fn typecheck_unit(
-  unit: ast.Unit,
-  cache: TypeCache,
-) -> Result(#(ast.Unit, TypeCache), ElaborateError) {
-  typecheck.typecheck_unit(unit, cache)
 }
