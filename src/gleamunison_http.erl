@@ -1,6 +1,6 @@
 -module(gleamunison_http).
 -behaviour(gen_server).
--export([start_link/1, start_server/1, start_server_result/1, stop_server/0, drain/1, init/1, handle_call/3,
+-export([start_link/1, start_server/1, start_server_result/1, stop_server/0, init/1, handle_call/3,
          handle_cast/2, handle_info/2, terminate/2, worker_count/1, ensure_storage/0]).
 
 -define(MAX_BODY_BYTES, 1048576).
@@ -99,16 +99,6 @@ wait_for_server(Pid) when is_pid(Pid) ->
 stop_server() ->
     gleamunison_runtime_sup:stop_http().
 
-%% Graceful drain: stop accepting new connections, then wait for in-flight
-%% workers to finish up to Timeout ms. Returns drained | {timeout, Remaining}.
-%% The server process stays alive afterwards; stop_server/0 finishes the job.
-drain(Timeout) when is_integer(Timeout), Timeout >= 0 ->
-    case persistent_term:get({gleamunison_http, listener}, undefined) of
-        {Pid, _Socket} when is_pid(Pid) ->
-            gen_server:call(Pid, {drain, Timeout}, Timeout + 1000);
-        _ -> {error, <<"http_not_running">>}
-    end.
-
 init(Port) ->
     application:ensure_all_started(crypto),
     %% The log table must outlive the request workers that write to it: an
@@ -189,23 +179,6 @@ worker_count(Pid) when is_pid(Pid) ->
     end.
 
 handle_call(stop, _From, State) -> {stop, normal, ok, State};
-handle_call({drain, Timeout}, _From, #{socket := Socket, acceptor := Acceptor, workers := Workers} = State) ->
-    %% Close the listener and stop the acceptor first: no new work arrives
-    %% while we wait. Unlink BEFORE the shutdown: the acceptor is linked to
-    %% this server, so the shutdown reason backfires through the link and
-    %% kills the server before it replies whenever the acceptor has not yet
-    %% noticed the closed socket — the race CI caught on macos-28 (PR #30):
-    %% the drain caller crashed with {shutdown, {gen_server, call, ...}}.
-    %% unlink/1 also discards an exit signal already in flight.
-    %% Worker DOWNs are consumed here so the wait observes real progress
-    %% instead of a frozen map.
-    unlink(Acceptor),
-    _ = try gen_tcp:close(Socket) catch _:_ -> ok end,
-    exit(Acceptor, shutdown),
-    persistent_term:erase({gleamunison_http, listener}),
-    Deadline = erlang:monotonic_time(millisecond) + Timeout,
-    Result = wait_drained(Workers, Deadline),
-    {reply, Result, State};
 handle_call(_Request, _From, State) -> {reply, {error, unsupported}, State}.
 handle_cast(_, State) -> {noreply, State}.
 
@@ -227,30 +200,14 @@ handle_info({'DOWN', Mon, process, Pid, _Reason}, #{workers := Workers} = State)
 handle_info(_, State) -> {noreply, State}.
 
 terminate(_, #{socket := Socket, acceptor := Acceptor, workers := Workers}) ->
-    %% Same unlink as in drain: the acceptor's shutdown must not backfire
-    %% through the link and rewrite the reason this server terminates with.
+    %% Unlink before the shutdown. The acceptor is linked to this server, so
+    %% its exit would otherwise rewrite the reason this server terminates with.
     unlink(Acceptor),
     _ = try gen_tcp:close(Socket) catch _:_ -> ok end,
     exit(Acceptor, shutdown),
     maps:foreach(fun(Pid, _) -> exit(Pid, shutdown) end, Workers),
     persistent_term:erase({gleamunison_http, listener}),
     ok.
-
-wait_drained(Workers, Deadline) ->
-    case map_size(Workers) of
-        0 -> drained;
-        N ->
-            Remaining = Deadline - erlang:monotonic_time(millisecond),
-            if Remaining =< 0 -> {timeout, N};
-               true ->
-                   receive
-                       {'DOWN', _Mon, process, Pid, _} ->
-                           wait_drained(maps:remove(Pid, Workers), Deadline)
-                   after 25 ->
-                       wait_drained(Workers, Deadline)
-                   end
-            end
-    end.
 
 accept_loop(Owner, ListenSocket) ->
     case gen_tcp:accept(ListenSocket) of

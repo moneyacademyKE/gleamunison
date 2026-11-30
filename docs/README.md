@@ -26,12 +26,12 @@ make the same claims.
   token, sync, and execution-profile boundaries.
 - [Compatibility](operations/compatibility.md) — toolchain and codec contracts.
 - [Observability](operations/observability.md) — bounded metrics, logs, traces,
-  readiness, and drain.
+  readiness, and stop.
 - [Trust and key rotation](operations/trust-and-key-rotation.md) — configured
   signer and library-only overlap behavior.
 - [LLM policy](operations/llm-policy.md) — budgets, cancellation, and redaction.
 - [Upgrade and rollback](operations/upgrade-and-rollback.md) — artifact identity,
-  drain, compatibility, and recovery.
+  stop, compatibility, and recovery.
 - [Verification matrix](operations/verification-matrix.md) — boundary-to-proof map.
 - [LSP](LSP.md) — language-server transport and features.
 

@@ -8,7 +8,7 @@
          app_db_table_name_probe/1, store_log_table_name_probe/1,
          storage_table_name_probe/1]).
 -export([pd_counter_inc/1, pd_counter_get/1, pd_record/2, pd_records/1]).
--export([metrics_restart_probe/0, http_drain_probe/0, observability_probe/1,
+-export([metrics_restart_probe/0, observability_probe/1,
          metrics_name_bound_probe/0, llm_budget_snapshot_json/0,
          without_active_storage/1]).
 -export([rescue/1]).
@@ -599,38 +599,6 @@ wait_for_metrics_pid(Old, N) ->
         undefined -> timer:sleep(10), wait_for_metrics_pid(Old, N - 1);
         Old -> timer:sleep(10), wait_for_metrics_pid(Old, N - 1);
         New -> New
-    end.
-
-%% Drain proof: start a server, drain it, then the listener entry must be
-%% gone (readiness would report http_not_running) and stop must be clean.
-%% start_server blocks for the server's lifetime, so it runs in a spawned
-%% process and we poll for the listener registration. Port must be real:
-%% gleamunison_http_sup treats 0 as "start no children", and a crashed
-%% probe must never leave an empty sup registered behind it.
-http_drain_probe() ->
-    Port = free_port(),
-    _Server = spawn(fun() -> gleamunison_http:start_server(Port) end),
-    try
-        {HttpPid, _} = wait_for_listener(200),
-        drained = gleamunison_http:drain(500),
-        undefined = persistent_term:get({gleamunison_http, listener}, undefined),
-        true = is_process_alive(HttpPid),
-        true
-    after
-        _ = try gleamunison_http:stop_server() catch _:_ -> ok end
-    end.
-
-free_port() ->
-    {ok, Listen} = gen_tcp:listen(0, []),
-    {ok, {_Addr, Port}} = inet:sockname(Listen),
-    gen_tcp:close(Listen),
-    Port.
-
-wait_for_listener(0) -> error(listener_timeout);
-wait_for_listener(N) ->
-    case persistent_term:get({gleamunison_http, listener}, undefined) of
-        undefined -> timer:sleep(10), wait_for_listener(N - 1);
-        Listener -> Listener
     end.
 
 %% Probe the observability export: 1 = json shape, 2 = redaction.

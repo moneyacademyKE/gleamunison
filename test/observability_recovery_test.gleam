@@ -13,9 +13,6 @@ fn observability_redaction_probe(mode: Int) -> Bool
 @external(erlang, "gleamunison_ffi_test", "metrics_restart_probe")
 fn metrics_restart_probe() -> Bool
 
-@external(erlang, "gleamunison_ffi_test", "http_drain_probe")
-fn http_drain_probe() -> Bool
-
 @external(erlang, "gleamunison_readiness", "http_response")
 fn readiness_http_response() -> #(Int, String)
 
@@ -59,10 +56,6 @@ pub fn log_table_survives_being_deleted_test() {
 
 pub fn metrics_server_restarts_after_kill_test() {
   metrics_restart_probe() |> should.be_true
-}
-
-pub fn http_server_drains_gracefully_test() {
-  http_drain_probe() |> should.be_true
 }
 
 pub fn readiness_reports_all_boundary_checks_test() {

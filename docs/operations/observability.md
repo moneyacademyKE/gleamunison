@@ -71,21 +71,18 @@ verdict:
   `not_configured`. An unconfigured LLM provider is a valid deployment, so
   this is informational.
 
-## Drain and crash/restart
+## Stop and crash/restart
 
-`gleamunison_http:drain(TimeoutMs)` closes the listen socket and stops the
-acceptor first — no new work arrives — then waits for in-flight workers to
-finish, up to the timeout. Returns `drained` or `{timeout, Remaining}`. The
-server process survives a drain; `stop_server/0` finishes shutdown. After a
-drain the readiness http check reports `http_not_running` by design.
+`gleamunison_http:stop_server/0` stops the HTTP server. `terminate/2` closes
+the listen socket, stops the acceptor, and stops in-flight workers. After a
+stop the readiness http check reports `http_not_running`.
 
 Crash/restart is proved, not assumed (`test/observability_recovery_test.gleam`):
 
 - the metrics gen_server is killed and the supervisor restarts it with a new
   pid; the next `counter/2` lands without the caller noticing;
 - the trace and log tables are deleted outright (the harshest crash — even
-  the ETS owner is gone) and the next capture/log recreates them;
-- a full HTTP drain leaves no listener registered and stops cleanly.
+  the ETS owner is gone) and the next capture/log recreates them.
 
 ## Operator checklist
 

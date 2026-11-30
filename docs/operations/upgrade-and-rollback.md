@@ -49,14 +49,11 @@ truncates the install and requires a non-zero exit.
    step), the store may already be migrated forward; rollback then requires
    the store backup taken before the upgrade. Take one.
 
-## Drain
+## Stop before a swap
 
-`gleamunison_http:drain(TimeoutMs)` closes the listen socket and stops the
-acceptor first — no new connections — then waits for in-flight workers to
-finish up to the timeout, returning `drained` or `{timeout, Remaining}`.
-The server process survives; supervision or `stop_server/0` completes the
-shutdown. Drain before every upgrade and rollback: the goal is zero
-in-flight work crossing a binary swap.
+`gleamunison_http:stop_server/0` stops the HTTP server before an upgrade or
+rollback. `terminate/2` closes the listen socket and stops the acceptor and
+in-flight workers, so no request is left running across the binary swap.
 
 ## Hot-loading limits
 
