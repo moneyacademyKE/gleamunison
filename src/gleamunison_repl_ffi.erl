@@ -1,5 +1,6 @@
 -module(gleamunison_repl_ffi).
--export([eval_module/1, eval_module_bare/1, call_eval/2, read_line/1]).
+-export([eval_module/1, eval_module_bare/1, call_eval/2, read_line/1,
+         describe_error/3]).
 
 eval_module(Mod) ->
     run_with_timeout(fun() -> eval_module_inner(Mod) end).
@@ -148,6 +149,19 @@ describe_error(error, {unhandled_ability, Ability, Op}, _Stacktrace) ->
                 [Ability, Op, provided_ability_list()]
             ))
     end;
+%% A provider refusal arrives as a sentence already (llm.gleam renders it), so
+%% the user gets that sentence and not the raise term or the stack.
+describe_error(error, {llm_failed, Msg}, _Stacktrace) when is_binary(Msg) ->
+    <<"llm call failed: ", Msg/binary>>;
+%% Raised on purpose (gleamunison_ffi:deny_capability/2) so a sandbox can tell
+%% a denied operation apart from an unhandled one. The reason is the message.
+describe_error(error, {capability_denied, Ability, Op}, _Stacktrace) ->
+    iolist_to_binary(io_lib:format(
+        "capability ~s operation ~p denied by the active capability frame",
+        [Ability, Op]
+    ));
+%% An unexpected raise inside a user definition is a bug in that definition,
+%% and the stacktrace is the information. It stays.
 describe_error(Class, Reason, Stacktrace) ->
     list_to_binary(io_lib:format("~p:~p at ~p", [Class, Reason, Stacktrace])).
 
@@ -195,7 +209,7 @@ eval_module_bare_inner(Mod) ->
         {ok, gleamunison_render:term(Val)}
     catch
         Class:Reason:Stacktrace ->
-            {error, list_to_binary(io_lib:format("~p:~p at ~p", [Class, Reason, Stacktrace]))}
+            {error, describe_error(Class, Reason, Stacktrace)}
     end.
 
 module_atom(Mod) ->
@@ -214,9 +228,9 @@ run_with_timeout(Fun) when is_function(Fun, 0) ->
         {ok, {{ok, Result}, UpdatedState}} ->
             restore_process_dictionary(UpdatedState),
             Result;
-        {ok, {{raised, Class, Reason}, UpdatedState}} ->
+        {ok, {{raised, Class, Reason, Stacktrace}, UpdatedState}} ->
             restore_process_dictionary(UpdatedState),
-            {error, list_to_binary(io_lib:format("~p:~p", [Class, Reason]))};
+            {error, describe_error(Class, Reason, Stacktrace)};
         {error, _} = Error -> Error
     end.
 
@@ -225,7 +239,7 @@ run_in_worker(State, Fun) ->
     try Fun() of
         Value -> {ok, Value}
     catch
-        Class:Reason -> {raised, Class, Reason}
+        Class:Reason:Stacktrace -> {raised, Class, Reason, Stacktrace}
     end.
 
 copyable_process_dictionary() ->
