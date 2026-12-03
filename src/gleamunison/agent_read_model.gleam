@@ -56,6 +56,17 @@ pub fn origin(entry: Entry) -> Origin {
   }
 }
 
+/// The wire projection of an origin: the label, plus the branch name for
+/// Branch origins and None for the others. Owned here so no two renderers
+/// can disagree about the labels.
+pub fn origin_label(entry: Entry) -> #(String, Option(String)) {
+  case origin(entry) {
+    Bootstrap -> #("bootstrap", None)
+    Scratch -> #("scratch", None)
+    Branch(name) -> #("branch", Some(name))
+  }
+}
+
 pub fn stored_ref(entry: Entry) -> Option(DefinitionRef) {
   case entry {
     Stored(ref:, ..) -> Some(ref)

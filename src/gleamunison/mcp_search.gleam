@@ -3,13 +3,12 @@
 import gleam/bit_array
 import gleam/float
 import gleam/list
-import gleam/option.{type Option, None, Some}
+import gleam/option.{type Option, Some}
 import gleam/order
 import gleam/string
 import gleamunison/agent_read_model.{type Entry}
 import gleamunison/codebase_index
 import gleamunison/elab_types.{type SurfaceDef, SurfaceTermDef}
-import gleamunison/json
 import gleamunison/mcp_definition
 import gleamunison/rank
 import gleamunison/types.{type TypeCache}
@@ -29,21 +28,15 @@ pub type SearchHit {
 pub fn hits_json(hits: List(SearchHit)) -> String {
   let parts =
     list.map(hits, fn(hit) {
-      "{\"name\":"
-      <> json.json_quote(hit.name)
-      <> ",\"kind\":"
-      <> json.json_quote(hit.kind)
-      <> ",\"ref\":"
-      <> json.quote_option(hit.content_ref_hex)
-      <> ",\"name_ref\":"
-      <> json.json_quote(hit.ref_hex)
-      <> ",\"origin\":"
-      <> json.json_quote(hit.origin)
-      <> ",\"branch\":"
-      <> json.quote_option(hit.branch)
-      <> ",\"score\":"
-      <> float.to_string(hit.score)
-      <> "}"
+      mcp_definition.identity_json(
+        hit.name,
+        hit.kind,
+        hit.content_ref_hex,
+        hit.ref_hex,
+        hit.origin,
+        hit.branch,
+        Some(float.to_string(hit.score)),
+      )
     })
   "[" <> string.join(parts, ",") <> "]"
 }
@@ -79,11 +72,7 @@ pub fn search(
     })
   list.map(sorted, fn(pair) {
     let entry = pair.1
-    let #(origin, branch) = case agent_read_model.origin(entry) {
-      agent_read_model.Bootstrap -> #("bootstrap", None)
-      agent_read_model.Scratch -> #("scratch", None)
-      agent_read_model.Branch(name) -> #("branch", Some(name))
-    }
+    let #(origin, branch) = agent_read_model.origin_label(entry)
     SearchHit(
       name: agent_read_model.name(entry),
       kind: codebase_index.kind_of_entry(entry),

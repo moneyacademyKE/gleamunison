@@ -48,27 +48,52 @@ pub fn defs_json(cache: TypeCache, entries: List(Entry)) -> String {
   "[" <> string.join(parts, ",") <> "]"
 }
 
+/// The MCP definition identity wire shape: name, kind, ref, name_ref,
+/// origin and branch, with an optional trailing score. One owner, so the
+/// definitions surface and the search surface cannot drift on key order,
+/// key set, or escaping.
+pub fn identity_json(
+  name: String,
+  kind: String,
+  ref: Option(String),
+  name_ref: String,
+  origin: String,
+  branch: Option(String),
+  score: Option(String),
+) -> String {
+  let score_field = case score {
+    None -> ""
+    Some(s) -> ",\"score\":" <> s
+  }
+  "{\"name\":"
+  <> json.json_quote(name)
+  <> ",\"kind\":"
+  <> json.json_quote(kind)
+  <> ",\"ref\":"
+  <> json.quote_option(ref)
+  <> ",\"name_ref\":"
+  <> json.json_quote(name_ref)
+  <> ",\"origin\":"
+  <> json.json_quote(origin)
+  <> ",\"branch\":"
+  <> json.quote_option(branch)
+  <> score_field
+  <> "}"
+}
+
 pub fn json(
   cache: TypeCache,
   defs: List(#(String, SurfaceDef)),
   entry: Entry,
 ) -> String {
-  let #(origin, branch) = case agent_read_model.origin(entry) {
-    agent_read_model.Bootstrap -> #("bootstrap", None)
-    agent_read_model.Scratch -> #("scratch", None)
-    agent_read_model.Branch(name) -> #("branch", Some(name))
-  }
-  "{\"name\":"
-  <> json.json_quote(agent_read_model.name(entry))
-  <> ",\"kind\":"
-  <> json.json_quote(codebase_index.kind_of_entry(entry))
-  <> ",\"ref\":"
-  <> json.quote_option(content_hex(cache, defs, entry))
-  <> ",\"name_ref\":"
-  <> json.json_quote(codebase_index.ref_hex_entry(entry))
-  <> ",\"origin\":"
-  <> json.json_quote(origin)
-  <> ",\"branch\":"
-  <> json.quote_option(branch)
-  <> "}"
+  let #(origin, branch) = agent_read_model.origin_label(entry)
+  identity_json(
+    agent_read_model.name(entry),
+    codebase_index.kind_of_entry(entry),
+    content_hex(cache, defs, entry),
+    codebase_index.ref_hex_entry(entry),
+    origin,
+    branch,
+    None,
+  )
 }
