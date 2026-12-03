@@ -13,7 +13,7 @@ import gleamunison/ast
 import gleamunison/codebase
 import gleamunison/generation_candidate
 import gleamunison/identity
-import gleamunison/mcp
+import gleamunison/json
 import gleamunison/patch
 import gleamunison/prompt
 import gleamunison/schema_printer
@@ -249,15 +249,12 @@ fn exhausted(limit: Int, previous_error: Option(String)) -> String {
 
 pub fn json(outcome: Outcome) -> String {
   let dependents =
-    outcome.dependents |> list.map(mcp.json_string) |> string.join(",")
-  let target = case outcome.target {
-    None -> "null"
-    Some(name) -> mcp.json_string(name)
-  }
+    outcome.dependents |> list.map(json.json_quote) |> string.join(",")
+  let target = json.quote_option(outcome.target)
   "{\"attempts\":"
   <> int.to_string(outcome.attempts)
   <> ",\"prompt_ref\":"
-  <> mcp.json_string(outcome.prompt_ref)
+  <> json.json_quote(outcome.prompt_ref)
   <> ",\"target\":"
   <> target
   <> ",\"publication\":"

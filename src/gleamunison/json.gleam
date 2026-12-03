@@ -9,6 +9,7 @@
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/int
+import gleam/option.{type Option, None, Some}
 
 @external(erlang, "gleamunison_json", "encode")
 pub fn encode(term: a) -> Result(BitArray, BitArray)
@@ -26,6 +27,16 @@ pub fn term_to_json(term: Dynamic, depth: Int) -> String
 /// the envelope and the values it wraps agree on one encoder.
 @external(erlang, "gleamunison_ffi", "json_quote")
 pub fn json_quote(text: String) -> String
+
+/// Quote an optional string: `null` when absent, escaped JSON text when
+/// present. The Option->null encoding belongs to the escaper, not to any
+/// one caller of it.
+pub fn quote_option(value: Option(String)) -> String {
+  case value {
+    None -> "null"
+    Some(text) -> json_quote(text)
+  }
+}
 
 /// A JSON-RPC request id as data: an integer, a string, or absent.
 /// Notifications arrive without an id and are never answered.

@@ -5,10 +5,10 @@ import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/list
 import gleam/string
-import gleamunison/mcp
+import gleamunison/json
 
 pub fn names_json(names: List(String)) -> String {
-  let parts = list.map(names, mcp.json_string)
+  let parts = list.map(names, json.json_quote)
   "[" <> string.join(parts, ",") <> "]"
 }
 

@@ -114,11 +114,11 @@ fn dispatch(server: Server, req: Request) -> Response {
 
 fn initialize_result(server: Server) -> String {
   "{\"protocolVersion\":"
-  <> json_string(protocol_version)
+  <> json.json_quote(protocol_version)
   <> ",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":"
-  <> json_string(server.name)
+  <> json.json_quote(server.name)
   <> ",\"version\":"
-  <> json_string(server.version)
+  <> json.json_quote(server.version)
   <> "}}"
 }
 
@@ -126,9 +126,9 @@ fn tools_list_result(server: Server) -> String {
   let tools =
     list.map(server.tools, fn(t) {
       "{\"name\":"
-      <> json_string(t.name)
+      <> json.json_quote(t.name)
       <> ",\"description\":"
-      <> json_string(t.description)
+      <> json.json_quote(t.description)
       <> ",\"inputSchema\":"
       <> tool_schema(t.name)
       <> "}"
@@ -202,16 +202,8 @@ fn tool_result(text: String, is_error: Bool) -> String {
     False -> "false"
   }
   "{\"content\":[{\"type\":\"text\",\"text\":"
-  <> json_string(text)
+  <> json.json_quote(text)
   <> "}],\"isError\":"
   <> err
   <> "}"
-}
-
-/// Thin delegate to the JSON boundary's single escaper (json.json_quote).
-/// The former encode-based body degraded to "\"\"" on encode failure;
-/// json_quote is total, so there is no failure left to degrade — an
-/// invalid JSON string can no longer be built here at all.
-pub fn json_string(s: String) -> String {
-  json.json_quote(s)
 }

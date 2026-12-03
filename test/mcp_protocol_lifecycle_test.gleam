@@ -25,17 +25,17 @@ pub fn malformed_jsonrpc_requests_are_rejected_test() {
 }
 
 pub fn json_string_escapes_control_characters_test() {
-  let escaped = mcp.json_string("quote\" slash\\ line\n")
+  let escaped = json.json_quote("quote\" slash\\ line\n")
   string.contains(escaped, "\\\"") |> should.be_true
   string.contains(escaped, "\\\\") |> should.be_true
   string.contains(escaped, "\\n") |> should.be_true
 }
 
 pub fn json_string_roundtrips_control_characters_test() {
-  // json_string is now a thin delegate to the JSON boundary's single
-  // escaper: CR, TAB, NUL and US must decode-accept and round-trip.
+  // json_quote is the JSON boundary's single escaper: CR, TAB, NUL and US
+  // must decode-accept and round-trip.
   let nasty = "cr\r tab\t nul\u{0} us\u{1f} quote\" back\\"
-  let encoded = mcp.json_string(nasty)
+  let encoded = json.json_quote(nasty)
   let assert Ok(dyn) = json.decode(bit_array.from_string(encoded))
   let assert Ok(back) = decode.run(dyn, decode.string)
   back |> should.equal(nasty)

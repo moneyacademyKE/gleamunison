@@ -9,7 +9,7 @@ import gleamunison/codebase
 import gleamunison/codebase_index
 import gleamunison/elab_types.{type SurfaceDef}
 import gleamunison/identity
-import gleamunison/mcp
+import gleamunison/json
 import gleamunison/test_runner
 import gleamunison/types.{type TypeCache}
 
@@ -59,23 +59,16 @@ pub fn json(
     agent_read_model.Branch(name) -> #("branch", Some(name))
   }
   "{\"name\":"
-  <> mcp.json_string(agent_read_model.name(entry))
+  <> json.json_quote(agent_read_model.name(entry))
   <> ",\"kind\":"
-  <> mcp.json_string(codebase_index.kind_of_entry(entry))
+  <> json.json_quote(codebase_index.kind_of_entry(entry))
   <> ",\"ref\":"
-  <> nullable_json_string(content_hex(cache, defs, entry))
+  <> json.quote_option(content_hex(cache, defs, entry))
   <> ",\"name_ref\":"
-  <> mcp.json_string(codebase_index.ref_hex_entry(entry))
+  <> json.json_quote(codebase_index.ref_hex_entry(entry))
   <> ",\"origin\":"
-  <> mcp.json_string(origin)
+  <> json.json_quote(origin)
   <> ",\"branch\":"
-  <> nullable_json_string(branch)
+  <> json.quote_option(branch)
   <> "}"
-}
-
-pub fn nullable_json_string(value: Option(String)) -> String {
-  case value {
-    None -> "null"
-    Some(ref) -> mcp.json_string(ref)
-  }
 }

@@ -9,7 +9,7 @@ import gleam/string
 import gleamunison/ast
 import gleamunison/cli_test
 import gleamunison/evidence
-import gleamunison/mcp
+import gleamunison/json
 import gleamunison/publication
 import gleamunison/schema_printer
 import gleamunison/source_loader
@@ -189,13 +189,13 @@ pub fn json(publication: Publication) -> String {
   let definitions =
     list.map(publication.definitions, fn(item) {
       "{\"name\":"
-      <> mcp.json_string(item.name)
+      <> json.json_quote(item.name)
       <> ",\"content_ref\":"
-      <> mcp.json_string(item.content_ref)
+      <> json.json_quote(item.content_ref)
       <> "}"
     })
   "{\"branch\":"
-  <> mcp.json_string(publication.branch)
+  <> json.json_quote(publication.branch)
   <> ",\"admitted\":"
   <> int.to_string(publication.admitted)
   <> ",\"definitions\":["

@@ -9,7 +9,7 @@ import gleam/string
 import gleamunison/agent_read_model.{type Entry}
 import gleamunison/codebase_index
 import gleamunison/elab_types.{type SurfaceDef, SurfaceTermDef}
-import gleamunison/mcp
+import gleamunison/json
 import gleamunison/mcp_definition
 import gleamunison/rank
 import gleamunison/types.{type TypeCache}
@@ -30,17 +30,17 @@ pub fn hits_json(hits: List(SearchHit)) -> String {
   let parts =
     list.map(hits, fn(hit) {
       "{\"name\":"
-      <> mcp.json_string(hit.name)
+      <> json.json_quote(hit.name)
       <> ",\"kind\":"
-      <> mcp.json_string(hit.kind)
+      <> json.json_quote(hit.kind)
       <> ",\"ref\":"
-      <> mcp_definition.nullable_json_string(hit.content_ref_hex)
+      <> json.quote_option(hit.content_ref_hex)
       <> ",\"name_ref\":"
-      <> mcp.json_string(hit.ref_hex)
+      <> json.json_quote(hit.ref_hex)
       <> ",\"origin\":"
-      <> mcp.json_string(hit.origin)
+      <> json.json_quote(hit.origin)
       <> ",\"branch\":"
-      <> mcp_definition.nullable_json_string(hit.branch)
+      <> json.quote_option(hit.branch)
       <> ",\"score\":"
       <> float.to_string(hit.score)
       <> "}"
