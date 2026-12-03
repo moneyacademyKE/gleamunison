@@ -13,7 +13,7 @@ run(Fun, Timeout) ->
 
 run_bounded(Fun, Timeout, MaxProcesses, MaxReductions, MaxMemory) ->
     case valid_budget(Timeout, MaxProcesses, MaxReductions, MaxMemory) of
-        false -> {error, invalid_resource_budget};
+        false -> {error, <<"invalid_resource_budget">>};
         true ->
             Token = make_ref(),
             Budget = #{max_processes => MaxProcesses,

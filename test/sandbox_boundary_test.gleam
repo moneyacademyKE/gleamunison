@@ -4,6 +4,25 @@ import gleamunison/sandbox_policy
 import gleeunit/should
 import sandbox_support
 
+@external(erlang, "gleamunison_eval_scope", "run_bounded")
+fn raw_run_bounded(
+  work: fn() -> Nil,
+  deadline_ms: Int,
+  max_processes: Int,
+  max_reductions: Int,
+  max_memory_bytes: Int,
+) -> Result(Nil, String)
+
+/// The FFI declares a String refusal. A bare erlang atom here would crash
+/// badarg at the first string use instead of printing the refusal
+/// (bk-5265), so the invalid-budget pin drives run_bounded/5 directly with
+/// a deadline Gleam's admit() would have refused first.
+pub fn invalid_budget_refusal_is_a_string_test() {
+  let result = raw_run_bounded(fn() { Nil }, 0, 1024, 10_000_000, 268_435_456)
+  let assert Error(reason) = result
+  should.equal(reason <> "", "invalid_resource_budget")
+}
+
 pub fn local_profile_preserves_trusted_execution_test() {
   let policy = sandbox_policy.local(capability.allow([]))
   sandbox_policy.admit(policy) |> should.equal(Ok(policy))
