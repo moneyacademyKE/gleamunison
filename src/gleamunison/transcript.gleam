@@ -245,7 +245,7 @@ pub fn to_json(tape: Tape) -> String {
           <> "}"
       }
     })
-  "[" <> string.join(body, ",") <> "]"
+  json.array(body)
 }
 
 fn raw_index(raw: Dynamic) -> dict.Dict(Int, #(Dynamic, Dynamic)) {

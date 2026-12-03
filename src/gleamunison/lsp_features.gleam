@@ -119,9 +119,7 @@ pub fn completion_reply(
           [
             lsp_types.respond(
               id,
-              "{\"isIncomplete\":false,\"items\":["
-                <> string.join(items, ",")
-                <> "]}",
+              "{\"isIncomplete\":false,\"items\":" <> json.array(items) <> "}",
             ),
           ]
         }

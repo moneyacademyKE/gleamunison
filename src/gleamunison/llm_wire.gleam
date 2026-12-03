@@ -88,7 +88,7 @@ pub fn messages_json(msgs: List(Message)) -> String {
       <> json.json_quote(m.content)
       <> "}"
     })
-  "[" <> string.join(parts, ",") <> "]"
+  json.array(parts)
 }
 
 fn role_name(r: Role) -> String {

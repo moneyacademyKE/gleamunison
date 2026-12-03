@@ -248,8 +248,7 @@ fn exhausted(limit: Int, previous_error: Option(String)) -> String {
 }
 
 pub fn json(outcome: Outcome) -> String {
-  let dependents =
-    outcome.dependents |> list.map(json.json_quote) |> string.join(",")
+  let dependents = list.map(outcome.dependents, json.json_quote)
   let target = json.quote_option(outcome.target)
   "{\"attempts\":"
   <> int.to_string(outcome.attempts)
@@ -259,9 +258,9 @@ pub fn json(outcome: Outcome) -> String {
   <> target
   <> ",\"publication\":"
   <> agent_publish.json(outcome.publication)
-  <> ",\"dependents\":["
-  <> dependents
-  <> "]}"
+  <> ",\"dependents\":"
+  <> json.array(dependents)
+  <> "}"
 }
 
 fn direct_dependents(

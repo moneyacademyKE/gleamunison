@@ -8,7 +8,6 @@ import gleam/dict.{type Dict}
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/list
-import gleam/string
 import gleamunison/json.{type JsonId, IntId, NoId, StrId}
 
 pub type Tool {
@@ -133,7 +132,7 @@ fn tools_list_result(server: Server) -> String {
       <> tool_schema(t.name)
       <> "}"
     })
-  "{\"tools\":[" <> string.join(tools, ",") <> "]}"
+  "{\"tools\":" <> json.array(tools) <> "}"
 }
 
 fn tool_schema(name: String) -> String {

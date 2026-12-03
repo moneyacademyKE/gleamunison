@@ -3,7 +3,6 @@
 
 import gleam/list
 import gleam/option.{type Option, None, Some}
-import gleam/string
 import gleamunison/agent_read_model.{type Entry}
 import gleamunison/codebase
 import gleamunison/codebase_index
@@ -45,7 +44,7 @@ pub fn content_hex(
 pub fn defs_json(cache: TypeCache, entries: List(Entry)) -> String {
   let defs = agent_read_model.definitions(entries)
   let parts = list.map(entries, fn(entry) { json(cache, defs, entry) })
-  "[" <> string.join(parts, ",") <> "]"
+  json.array(parts)
 }
 
 /// The MCP definition identity wire shape: name, kind, ref, name_ref,

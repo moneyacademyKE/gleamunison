@@ -10,6 +10,7 @@ import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/int
 import gleam/option.{type Option, None, Some}
+import gleam/string
 
 @external(erlang, "gleamunison_json", "encode")
 pub fn encode(term: a) -> Result(BitArray, BitArray)
@@ -36,6 +37,12 @@ pub fn quote_option(value: Option(String)) -> String {
     None -> "null"
     Some(text) -> json_quote(text)
   }
+}
+
+/// Render a JSON array from already-rendered element text. The one owner
+/// of bracket-and-separator assembly, so no renderer can invent its own.
+pub fn array(parts: List(String)) -> String {
+  "[" <> string.join(parts, ",") <> "]"
 }
 
 /// A JSON-RPC request id as data: an integer, a string, or absent.

@@ -198,7 +198,7 @@ pub fn json(publication: Publication) -> String {
   <> json.json_quote(publication.branch)
   <> ",\"admitted\":"
   <> int.to_string(publication.admitted)
-  <> ",\"definitions\":["
-  <> string.join(definitions, ",")
-  <> "]}"
+  <> ",\"definitions\":"
+  <> json.array(definitions)
+  <> "}"
 }

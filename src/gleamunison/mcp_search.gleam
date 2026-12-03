@@ -9,6 +9,7 @@ import gleam/string
 import gleamunison/agent_read_model.{type Entry}
 import gleamunison/codebase_index
 import gleamunison/elab_types.{type SurfaceDef, SurfaceTermDef}
+import gleamunison/json
 import gleamunison/mcp_definition
 import gleamunison/rank
 import gleamunison/types.{type TypeCache}
@@ -38,7 +39,7 @@ pub fn hits_json(hits: List(SearchHit)) -> String {
         Some(float.to_string(hit.score)),
       )
     })
-  "[" <> string.join(parts, ",") <> "]"
+  json.array(parts)
 }
 
 pub fn search(

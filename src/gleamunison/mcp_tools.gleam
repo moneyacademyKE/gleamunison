@@ -4,12 +4,11 @@ import gleam/dict.{type Dict}
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/list
-import gleam/string
 import gleamunison/json
 
 pub fn names_json(names: List(String)) -> String {
   let parts = list.map(names, json.json_quote)
-  "[" <> string.join(parts, ",") <> "]"
+  json.array(parts)
 }
 
 pub fn string_arg(

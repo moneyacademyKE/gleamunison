@@ -10,7 +10,6 @@ import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
-import gleam/string
 import gleamunison/elab_types
 import gleamunison/elaborate as elab
 import gleamunison/identity
@@ -193,9 +192,9 @@ fn publish(uri: String, diagnostics: List(Diagnostic)) -> String {
   "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\","
   <> "\"params\":{\"uri\":"
   <> json.json_quote(uri)
-  <> ",\"diagnostics\":["
-  <> string.join(diags, ",")
-  <> "]}}"
+  <> ",\"diagnostics\":"
+  <> json.array(diags)
+  <> "}}"
 }
 
 /// Parse + elaborate source text, returning one diagnostic per error.
