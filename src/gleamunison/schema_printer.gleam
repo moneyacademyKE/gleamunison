@@ -12,7 +12,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleamunison/ast
 import gleamunison/bootstrap_types
-import gleamunison/identity.{type DefinitionRef, Ref, hash_to_debug_string}
+import gleamunison/identity.{type DefinitionRef, ref_hex}
 
 pub type NameResolver =
   fn(DefinitionRef) -> Option(String)
@@ -57,8 +57,7 @@ fn builtin_type_name(ref: DefinitionRef) -> String {
   case bootstrap_types.type_name(ref) {
     Some(name) -> name
     None -> {
-      let Ref(h) = ref
-      let hex = hash_to_debug_string(h)
+      let hex = ref_hex(ref)
       "type@" <> string.slice(hex, 0, 8)
     }
   }

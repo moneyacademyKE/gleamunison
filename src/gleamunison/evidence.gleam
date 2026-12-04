@@ -8,7 +8,7 @@ import gleam/string
 import gleamunison/crypto
 import gleamunison/env
 import gleamunison/identity.{
-  type DefinitionRef, Ref, hash_bytes, hash_equal, hash_to_debug_string,
+  type DefinitionRef, Ref, hash_bytes, hash_equal, ref_hex,
 }
 import gleamunison/namespace_codec.{decode_text, encode_text}
 import gleamunison/storage.{type StorageAdapter, describe_error}
@@ -241,11 +241,6 @@ pub fn sign_with_hmac(
   }
 }
 
-fn ref_hash(ref: DefinitionRef) {
-  let Ref(h) = ref
-  h
-}
-
 fn attach_record(
   adapter: StorageAdapter,
   e: Evidence,
@@ -253,7 +248,7 @@ fn attach_record(
   let bytes = serialize(e)
   let ref = Ref(hash_bytes(bytes))
   case adapter.insert(ref, bytes) {
-    Ok(Nil) -> Ok(#(ref, hash_to_debug_string(ref_hash(ref))))
+    Ok(Nil) -> Ok(#(ref, ref_hex(ref)))
     Error(reason) ->
       Error(StoreFailed(
         "evidence chunk insert failed: " <> describe_error(reason),

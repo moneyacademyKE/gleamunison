@@ -3,7 +3,7 @@ import gleam/list
 import gleamunison/ast
 import gleamunison/elab_def
 import gleamunison/elab_types.{type ElaborateError, InferFailed}
-import gleamunison/identity.{Ref, hash_to_debug_string}
+import gleamunison/identity.{ref_hex}
 import gleamunison/infer_helper.{normalize_type}
 import gleamunison/inference.{infer_term}
 import gleamunison/types.{type TypeCache, CTTerm}
@@ -31,10 +31,7 @@ pub fn typecheck_unit(
                   Ok(next_cache)
                 }
                 False -> {
-                  let Ref(h) = ref
-                  Error(InferFailed(
-                    "Type mismatch for " <> hash_to_debug_string(h),
-                  ))
+                  Error(InferFailed("Type mismatch for " <> ref_hex(ref)))
                 }
               }
             }

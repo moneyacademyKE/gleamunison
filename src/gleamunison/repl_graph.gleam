@@ -9,7 +9,7 @@ import gleamunison/ast
 import gleamunison/codebase
 import gleamunison/codebase_index
 import gleamunison/elab_types.{type SurfaceDef}
-import gleamunison/identity.{hash_to_debug_string}
+import gleamunison/identity.{Ref, ref_hex}
 import gleamunison/mcp_session
 import gleamunison/test_runner
 import gleamunison/type_pretty
@@ -74,8 +74,7 @@ fn view(
           <> e
           <> ">"
         Ok(elab_def) -> {
-          let content =
-            hash_to_debug_string(codebase.hash_of_definition(elab_def))
+          let content = ref_hex(Ref(codebase.hash_of_definition(elab_def)))
           let typ = case elab_def {
             ast.TermDef(_, t) -> type_pretty.pretty_print(t)
             _ -> "<unknown>"
