@@ -252,10 +252,7 @@ fn install_recursive(
           })
         False -> Ok(list.map(m.defs, manifest.def_name))
       })
-      let current = case namespace.load_current(adapter, branch) {
-        Ok(ns) -> ns
-        Error(_) -> namespace.empty()
-      }
+      use current <- result.try(namespace.load_current_or_empty(adapter, branch))
       let next =
         list.fold(def_refs, current, fn(ns, d) { namespace.set(ns, d.0, d.1) })
       use _ <- result.try(namespace.commit(adapter, branch, next))

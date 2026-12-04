@@ -80,24 +80,17 @@ pub fn resolve_target(
       |> result.map(fn(ref) { #(hash, ref) })
       |> result.map_error(fn(message) { #(cli_result.unresolvable, message) })
     Error(_) ->
-      case namespace.load_current(adapter, branch) {
+      case namespace.load_current_or_empty(adapter, branch) {
         Ok(ns) ->
           case namespace.get(ns, name) {
             Ok(ref) -> Ok(#(identity.ref_hex(ref), ref))
             Error(_) -> Error(not_published(name))
           }
-        // A branch that does not exist has no binding to retract; a
-        // store that cannot be read is a different failure, and saying
-        // "not published" would hide it.
         Error(reason) ->
-          case string.starts_with(reason, "no such branch") {
-            True -> Error(not_published(name))
-            False ->
-              Error(#(
-                cli_result.refused,
-                "unpublish: cannot read branch " <> branch <> ": " <> reason,
-              ))
-          }
+          Error(#(
+            cli_result.refused,
+            "unpublish: cannot read branch " <> branch <> ": " <> reason,
+          ))
       }
   }
 }
