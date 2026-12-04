@@ -97,7 +97,8 @@ fn parse_args(
     [arg, ..rest] ->
       case peer {
         None -> parse_args(rest, Some(arg), store, branch)
-        Some(_) -> Error(#(cli_result.refused, "unknown argument: " <> arg))
+        Some(_) ->
+          Error(#(cli_result.refused, cli_lifecycle.unknown_argument(arg)))
       }
   }
 }

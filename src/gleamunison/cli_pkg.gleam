@@ -100,7 +100,7 @@ fn parse_publish_args(
     [p, ..rest] ->
       case path {
         None -> parse_publish_args(rest, Some(p), name, version)
-        Some(_) -> Error("unknown argument: " <> p)
+        Some(_) -> Error(cli_lifecycle.unknown_argument(p))
       }
   }
 }
@@ -180,7 +180,8 @@ fn parse_args(
         [h, ..rest] ->
           case hash {
             None -> parse_args(rest, Some(h), peer, tail)
-            Some(_) -> Error(#(cli_result.refused, "unknown argument: " <> h))
+            Some(_) ->
+              Error(#(cli_result.refused, cli_lifecycle.unknown_argument(h)))
           }
       }
   }
