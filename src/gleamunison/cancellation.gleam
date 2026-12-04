@@ -28,6 +28,11 @@ pub fn cancel(token: Token) -> Nil {
   ffi_cancel(inner)
 }
 
+/// Kept public: the Erlang transport reads the flag through the compiled
+/// module. gleamunison_http_client.erl:67 calls
+/// 'gleamunison@cancellation':is_cancelled(Token). No Gleam caller exists,
+/// and that is the point: deleting it breaks the transport compile.
+/// (bk-d007's "zero callers" premise was false; bk-7a68.)
 pub fn is_cancelled(token: Token) -> Bool {
   let Token(inner) = token
   ffi_cancelled(inner)

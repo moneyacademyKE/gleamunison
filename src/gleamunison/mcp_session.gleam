@@ -320,6 +320,10 @@ pub fn handle_rpc(state: SessionState, body: String) -> Response {
   mcp.handle_message(server, body)
 }
 
+/// Kept public: gleamunison_web_session.erl:78 calls
+/// gleamunison@mcp_session:definitions_json(State) to answer the
+/// definition_catalog request. Privatizing it makes that call an undef at
+/// runtime. (bk-d007's "internal-only" premise was false; bk-7a68.)
 pub fn definitions_json(state: SessionState) -> String {
   mcp_definition.defs_json(state.cache, visible_entries(state))
 }

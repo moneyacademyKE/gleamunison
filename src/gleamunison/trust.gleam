@@ -91,9 +91,13 @@ pub fn refusal_name(refusal: TrustRefusal) -> String {
 }
 
 /// The pure key-state decision: does a signer's key, in its current state,
-/// admit a timestamp? No signature, no freshness — just the window. Public
-/// for downstream consumers deciding on bare key state (replica-author
-/// admission); the production path composes this inside `admit` on Evidence.
+/// admit a timestamp? No signature, no freshness, just the window. Kept
+/// public for downstream consumers deciding on bare key state: bankai's
+/// replica-author admission calls it at
+/// bankai/src/bankai/sync/trust.gleam:33 and :84. Privatizing it breaks
+/// that build. The in-repo production path composes this inside `admit`
+/// on Evidence. (bk-d007's "zero external callers" premise was false;
+/// bk-7a68.)
 pub fn keys_admit(
   keys: List(TrustedKey),
   signer_id: String,
