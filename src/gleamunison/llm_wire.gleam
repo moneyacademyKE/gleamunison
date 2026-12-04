@@ -111,7 +111,7 @@ pub fn parse_response(
     False -> Error(HttpError(status, "provider_error_body_omitted"))
     True -> {
       case json.decode(bit_array.from_string(body)) {
-        Error(e) -> Error(DecodeError("json: " <> unwrap_bit(e)))
+        Error(e) -> Error(DecodeError("json: " <> json.error_text(e)))
         Ok(dyn) -> {
           let decoder = case provider {
             OpenAI -> openai_decoder()
@@ -124,13 +124,6 @@ pub fn parse_response(
         }
       }
     }
-  }
-}
-
-pub fn unwrap_bit(b: BitArray) -> String {
-  case bit_array.to_string(b) {
-    Ok(s) -> s
-    Error(_) -> "<non-utf8>"
   }
 }
 
