@@ -1,31 +1,22 @@
-//// Checked retraction decisions: the dependency error vocabulary and the
-//// branch-binding queries the retraction commands share. Mutation callers
-//// build ONE verified snapshot (dependency_snapshot.read) and reuse it for
-//// all checks — the one-shot `*_checked` wrappers that used to live here
-//// re-read the whole store per question, existed only for tests, and are
-//// deleted (bk-f7ea); tests now use the production shape directly.
+//// Checked retraction decisions: the branch-binding queries the retraction
+//// commands share. Mutation callers build ONE verified snapshot
+//// (dependency_snapshot.read) and reuse it for all checks — the one-shot
+//// `*_checked` wrappers that used to live here re-read the whole store per
+//// question, existed only for tests, and are deleted (bk-f7ea); tests now
+//// use the production shape directly.
+////
+//// The error is a plain String because that is the only thing any producer
+//// here can report: branch_scope.branches_binding fails with a namespace
+//// reason and nothing else. The old three-variant error type carried storage
+//// and corrupt-definition cases, neither of which any function in this module
+//// could construct (bk-ef72).
 
 import gleam/list
 import gleam/result
 import gleam/string
 import gleamunison/branch_scope
-import gleamunison/identity.{type DefinitionRef, ref_hex as canonical_ref_hex}
+import gleamunison/identity.{type DefinitionRef}
 import gleamunison/storage
-
-pub type DependencyError {
-  StoreFailure(storage.StorageError)
-  NamespaceFailure(String)
-  CorruptDefinition(DefinitionRef)
-}
-
-pub fn describe_dependency_error(error: DependencyError) -> String {
-  case error {
-    StoreFailure(error) -> storage.describe_error(error)
-    NamespaceFailure(reason) -> reason
-    CorruptDefinition(ref) ->
-      "corrupt or unreadable definition " <> canonical_ref_hex(ref)
-  }
-}
 
 /// Content is shared by every branch, so a retraction decision needs to know
 /// whether a branch other than the selected one still binds the ref: deleting
@@ -34,12 +25,11 @@ pub fn branches_binding_elsewhere(
   adapter: storage.StorageAdapter,
   ref: DefinitionRef,
   selected: String,
-) -> Result(List(#(String, String)), DependencyError) {
+) -> Result(List(#(String, String)), String) {
   branch_scope.branches_binding(adapter, ref)
   |> result.map(fn(found) {
     list.filter(found, fn(pair) { pair.0 != selected })
   })
-  |> result.map_error(NamespaceFailure)
 }
 
 /// `dev (a), feature (b)`: which branch holds it, and under what names.

@@ -125,11 +125,10 @@ pub fn retract(
   // name still bound elsewhere is a reason not to delete them.
   use held <- result.try(
     store_deps.branches_binding_elsewhere(adapter, ref, branch)
-    |> result.map_error(fn(error) {
+    |> result.map_error(fn(reason) {
       #(
         cli_result.refused,
-        "unpublish: cannot read branch bindings: "
-          <> store_deps.describe_dependency_error(error),
+        "unpublish: cannot read branch bindings: " <> reason,
       )
     }),
   )

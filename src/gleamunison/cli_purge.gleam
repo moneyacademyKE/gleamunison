@@ -136,11 +136,10 @@ fn removal_is_free(
     list.try_fold(removal, Nil, fn(_, member) {
       use held <- result.try(
         store_deps.branches_binding_elsewhere(adapter, member, branch)
-        |> result.map_error(fn(error) {
+        |> result.map_error(fn(reason) {
           #(
             cli_result.refused,
-            "purge: cannot read branch bindings: "
-              <> store_deps.describe_dependency_error(error),
+            "purge: cannot read branch bindings: " <> reason,
           )
         }),
       )

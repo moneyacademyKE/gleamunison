@@ -21,9 +21,9 @@ pub type ScanError {
 
 /// The one place a ScanError becomes a user sentence. Rendering belongs
 /// here, with the type, rather than at each CLI call site — inspect output
-/// is a debug rendering and must never reach a user. Mirrors
-/// store_deps.describe_dependency_error without sharing the type: each
-/// error keeps its own owner.
+/// is a debug rendering and must never reach a user. The branch-binding
+/// queries in store_deps report a plain namespace reason instead: that is
+/// the only thing their producer can fail with.
 pub fn describe_error(error: ScanError) -> String {
   case error {
     StoreFailure(error) -> storage.describe_error(error)
