@@ -72,7 +72,13 @@ pub fn decode_as(text: String, schema: Schema) -> Result(Dynamic, SapError) {
   }
 }
 
-/// Bridge from core types; unresolved constructors degrade to SAny.
+/// KEEP (bk-c681): the single owner of the ast.Type -> Schema mapping;
+/// unresolved constructors degrade to SAny. No production caller today:
+/// nothing in src maps a type to a schema. The one SAP schema in production
+/// is generation_candidate's hand-built candidate payload, and MCP tool
+/// schemas are JSON text in mcp.gleam. The only callers are the sap_test
+/// builtin cases, kept because this is the only definition of that mapping;
+/// revisit if no consumer appears.
 pub fn schema_from_type(t: ast.Type) -> Schema {
   case t {
     ast.Builtin(ast.IntType) -> SInt
