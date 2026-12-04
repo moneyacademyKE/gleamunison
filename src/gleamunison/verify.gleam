@@ -76,7 +76,7 @@ fn verify_terms_valued(
   }
 }
 
-pub fn require_forms(
+fn require_forms(
   terms: List(SurfaceTerm),
 ) -> Result(List(SurfaceTerm), String) {
   case terms {
@@ -247,9 +247,11 @@ pub fn fold_defines(
   }
 }
 
-/// Evaluate a file and return the last form's rendered value. Use this when
-/// the caller needs the RESULT (test harnesses, datalog queries), not just
-/// proof the file evaluates.
+/// KEEP (bk-c681): the test-harness entry to the file pipeline. Its only
+/// callers are test/datalog_test and test/verification_boundary_test;
+/// run_file stays private so a test cannot reach it, and no production
+/// module evaluates a file for its value. Use this when the caller needs
+/// the RESULT, not just proof the file evaluates.
 pub fn eval_file(path: String) -> Result(String, String) {
   case run_file(path) {
     Ok(option.Some(val)) -> Ok(val)
