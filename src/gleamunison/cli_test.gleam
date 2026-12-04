@@ -65,7 +65,7 @@ fn run_with_signer(path: String, signer: evidence.Signer) -> Nil {
         Error(e) ->
           fail("test: cannot open store: " <> storage.describe_error(e))
         Ok(adapter) -> {
-          let outcome = run_file_with_signer(path, adapter, signer)
+          let outcome = run_file_with(path, adapter, option.Some(signer))
           // This command owns the adapter. Closing flushes buffered DETS
           // writes before any success message or nonzero process exit.
           case adapter.close() {
@@ -126,33 +126,23 @@ pub fn run_file(
   path: String,
   adapter: StorageAdapter,
 ) -> Result(#(List(TestResult), Attachments), String) {
-  use #(cache, defs) <- result.try(verify.load_defs_file(path))
-  let results = test_runner.run_suite(defs, cache)
-  let attached = test_runner.attach_results(adapter, results, defs, cache)
-  use records <- result.try(
-    result.all(attached)
-    |> result.map_error(fn(e) {
-      "cannot attach evidence: " <> evidence.describe_attach_error(e)
-    }),
-  )
-  Ok(#(
-    results,
-    list.map(records, fn(a) {
-      let #(subject_hex, _evidence_ref, payload) = a
-      #(subject_hex, payload)
-    }),
-  ))
+  run_file_with(path, adapter, option.None)
 }
 
-fn run_file_with_signer(
+/// One body for both attachments, signed or not — the same fold
+/// test_runner already owns at attach_results_with_signer.
+fn run_file_with(
   path: String,
   adapter: StorageAdapter,
-  signer: evidence.Signer,
+  signer: option.Option(evidence.Signer),
 ) -> Result(#(List(TestResult), Attachments), String) {
   use #(cache, defs) <- result.try(verify.load_defs_file(path))
   let results = test_runner.run_suite(defs, cache)
-  let attached =
-    test_runner.attach_results_signed(adapter, results, defs, cache, signer)
+  let attached = case signer {
+    option.None -> test_runner.attach_results(adapter, results, defs, cache)
+    option.Some(s) ->
+      test_runner.attach_results_signed(adapter, results, defs, cache, s)
+  }
   use records <- result.try(
     result.all(attached)
     |> result.map_error(fn(e) {
