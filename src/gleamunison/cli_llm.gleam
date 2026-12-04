@@ -50,7 +50,7 @@ fn command_with_handler_cfg(
   let result: Result(BitArray, BitArray) =
     from_dynamic(handler([arg], fn(d) { d }))
   let completion = case result {
-    Error(e) -> Error("llm: " <> unwrap_bit(e))
+    Error(e) -> Error("llm: " <> json.error_text(e))
     Ok(bin) ->
       case json.decode(bin) {
         Error(_) -> Error("llm: undecodable completion payload")
@@ -129,12 +129,5 @@ fn format_result(r: Result(Completion, String)) -> String {
       <> " in / "
       <> int.to_string(c.output_tokens)
       <> " out)"
-  }
-}
-
-fn unwrap_bit(b: BitArray) -> String {
-  case bit_array.to_string(b) {
-    Ok(s) -> s
-    Error(_) -> "<non-utf8>"
   }
 }
