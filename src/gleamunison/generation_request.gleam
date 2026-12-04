@@ -10,6 +10,7 @@ import gleam/result
 import gleam/string
 import gleamunison/ast
 import gleamunison/generation_loop
+import gleamunison/mcp_tools
 
 const allowed_fields = [
   "template", "variables", "signature", "max_attempts", "target",
@@ -71,21 +72,14 @@ fn required_string(
   args: Dict(String, Dynamic),
   field: String,
 ) -> Result(String, String) {
-  use value <- result.try(
-    dict.get(args, field)
-    |> result.replace_error(
-      "agent_generate: missing string argument: " <> field,
-    ),
-  )
-  use text <- result.try(
-    decode.run(value, decode.string)
-    |> result.replace_error(
-      "agent_generate: expected string argument: " <> field,
-    ),
-  )
-  case string.trim(text) {
-    "" -> Error("agent_generate: empty argument: " <> field)
-    _ -> Ok(text)
+  case mcp_tools.non_empty_string_arg(args, field) {
+    Ok(text) -> Ok(text)
+    Error(mcp_tools.Missing(_)) ->
+      Error("agent_generate: missing string argument: " <> field)
+    Error(mcp_tools.NotAString(_)) ->
+      Error("agent_generate: expected string argument: " <> field)
+    Error(mcp_tools.Empty(_)) ->
+      Error("agent_generate: empty argument: " <> field)
   }
 }
 

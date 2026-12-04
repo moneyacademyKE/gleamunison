@@ -1,3 +1,7 @@
+import gleamunison/mcp_tools
+import gleamunison/mcp_write
+import gleeunit/should
+
 import gleam/dict
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
@@ -86,4 +90,38 @@ pub fn invalid_json_test() {
   let assert Respond(body) = mcp.handle_message(server(), "{not json")
   let assert True = string.contains(body, "-32700")
   let assert True = string.contains(body, "\"id\":null")
+}
+
+// A required string argument has three ways to be wrong, and the codec that
+// owns the decision must say which one. The bug this pins: a hand-rolled copy
+// reported a present-but-non-string value as "missing", so the caller could
+// not tell a typo from an absent field.
+pub fn string_argument_distinguishes_missing_type_and_empty_test() {
+  let args =
+    dict.from_list([
+      #("present", dynamic.string("value")),
+      #("blank", dynamic.string("  ")),
+      #("number", dynamic.int(7)),
+    ])
+  let assert Ok("value") = mcp_tools.non_empty_string_arg(args, "present")
+  let assert Error(mcp_tools.Missing("absent")) =
+    mcp_tools.non_empty_string_arg(args, "absent")
+  let assert Error(mcp_tools.NotAString("number")) =
+    mcp_tools.non_empty_string_arg(args, "number")
+  let assert Error(mcp_tools.Empty("blank")) =
+    mcp_tools.non_empty_string_arg(args, "blank")
+  // The sentence form the session tools and agent_publish share.
+  let assert Error("argument must be a string: number") =
+    mcp_tools.string_arg(args, "number")
+}
+
+// The publish boundary used to report a present-but-non-string source with the
+// same sentence as a missing one. The owner distinguishes them, and this pins
+// that the boundary reports the distinction rather than flattening it.
+pub fn publish_argument_reports_a_wrong_type_as_a_type_error_test() {
+  let tool = mcp_write.tool()
+  let assert Error(message) =
+    tool.handler(dict.from_list([#("source", dynamic.int(7))]))
+  string.contains(message, "must be a string") |> should.be_true
+  string.contains(message, "missing") |> should.be_false
 }

@@ -3,10 +3,10 @@
 
 import gleam/dict.{type Dict}
 import gleam/dynamic.{type Dynamic}
-import gleam/dynamic/decode
 import gleam/result
 import gleamunison/config
 import gleamunison/mcp.{type Tool, Tool}
+import gleamunison/mcp_tools
 import gleamunison/sandbox_policy
 
 @external(erlang, "gleamunison_web_session", "publish")
@@ -34,12 +34,10 @@ pub fn publish(source: String) -> Result(String, String) {
 }
 
 fn publish_arguments(args: Dict(String, Dynamic)) -> Result(String, String) {
-  case dict.get(args, "source") {
-    Error(_) -> Error("missing string argument: source")
-    Ok(value) ->
-      case decode.run(value, decode.string) {
-        Error(_) -> Error("missing string argument: source")
-        Ok(source) -> publish(source)
-      }
+  case mcp_tools.non_empty_string_arg(args, "source") {
+    Ok(source) -> publish(source)
+    Error(mcp_tools.Missing(k)) -> Error("missing argument: " <> k)
+    Error(mcp_tools.NotAString(k)) -> Error("argument must be a string: " <> k)
+    Error(mcp_tools.Empty(k)) -> Error("empty argument: " <> k)
   }
 }
