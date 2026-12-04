@@ -50,7 +50,7 @@ pub fn complete_with(
   let result: Result(BitArray, BitArray) =
     from_dynamic(handler([arg], identity))
   case result {
-    Error(e) -> Error("llm: " <> unwrap_bit(e))
+    Error(e) -> Error("llm: " <> json.error_text(e))
     Ok(bin) ->
       case json.decode(bin) {
         Error(_) -> Error("llm: undecodable completion payload")
@@ -125,11 +125,4 @@ fn format_result(r: Result(Completion, String)) -> String {
 
 fn int_to_string(n: Int) -> String {
   int.to_string(n)
-}
-
-fn unwrap_bit(b: BitArray) -> String {
-  case bit_array.to_string(b) {
-    Ok(s) -> s
-    Error(_) -> "<non-utf8>"
-  }
 }
