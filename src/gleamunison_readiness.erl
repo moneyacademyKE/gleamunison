@@ -168,8 +168,7 @@ queues_check() ->
     end.
 
 codebase_check() ->
-    Loaded = length([M || {M, _} <- code:all_loaded(),
-                          lists:prefix("m_", atom_to_list(M))]),
+    Loaded = length(gleamunison_runtime:loaded_modules()),
     {true, iolist_to_binary(io_lib:format("~p_modules_loaded", [Loaded]))}.
 
 provider_check() ->

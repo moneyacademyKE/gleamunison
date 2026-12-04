@@ -175,10 +175,7 @@ handle_status_route(Socket) ->
     MemoryMB = erlang:memory(total) div 1024 div 1024,
     {WallClock, _} = erlang:statistics(wall_clock),
     UptimeSec = WallClock div 1000,
-    LoadedMods = [atom_to_binary(M, utf8) || {M, _} <- code:all_loaded(),
-                    lists:prefix("m_", atom_to_list(M))],
-    EscapedMods = [<< "\"", M/binary, "\"" >> || M <- LoadedMods],
-    ModsJson = <<"[", (iolist_to_binary(lists:join(<<",">>, EscapedMods)))/binary, "]">>,
+    {ok, ModsJson} = gleamunison_json:encode(gleamunison_runtime:loaded_modules()),
     Json = iolist_to_binary(io_lib:format(
         "{\"node\":\"~s\",\"os\":\"~s\",\"memory_mb\":~p,\"uptime_sec\":~p,\"loaded_modules\":~s}",
         [NodeName, OS, MemoryMB, UptimeSec, ModsJson]
@@ -251,7 +248,7 @@ pid_to_binary(Pid) ->
     list_to_binary(pid_to_list(Pid)).
 
 handle_sync_status_route(Socket) ->
-    LoadedMods = length([M || {M, _} <- code:all_loaded(), lists:prefix("m_", atom_to_list(M))]),
+    LoadedMods = length(gleamunison_runtime:loaded_modules()),
     BeamCount = length([F || {_M, F} <- code:all_loaded(), filename:extension(F) =:= ".beam"]),
     Keys = case gleamunison_web_session:definitions() of
         {ok, Names} -> Names;
