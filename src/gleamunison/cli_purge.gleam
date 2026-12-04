@@ -19,6 +19,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import gleamunison/branch_scope
 import gleamunison/cli_lifecycle
 import gleamunison/cli_result
 import gleamunison/cli_store
@@ -125,17 +126,25 @@ pub fn purge(
   }
 }
 
-/// One branch-binding answer for the whole removal set. The first held ref
-/// or failed scan refuses; neither answer reaches a write.
+/// One branch discovery for the whole removal set, then one binding question
+/// per member. The branch set cannot change inside a purge and discovery is a
+/// full store scan, so it happens once. The first held ref or failed scan
+/// refuses; neither answer reaches a write.
 fn removal_is_free(
   adapter: storage.StorageAdapter,
   branch: String,
   removal: List(DefinitionRef),
 ) -> Result(Nil, #(Int, String)) {
+  use known <- result.try(
+    branch_scope.branches(adapter)
+    |> result.map_error(fn(reason) {
+      #(cli_result.refused, "purge: cannot read branch bindings: " <> reason)
+    }),
+  )
   use _ <- result.try(
     list.try_fold(removal, Nil, fn(_, member) {
       use held <- result.try(
-        store_deps.branches_binding_elsewhere(adapter, member, branch)
+        store_deps.branches_binding_elsewhere_in(adapter, known, member, branch)
         |> result.map_error(fn(reason) {
           #(
             cli_result.refused,

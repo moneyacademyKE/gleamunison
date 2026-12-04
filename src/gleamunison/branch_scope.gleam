@@ -55,6 +55,19 @@ pub fn branches_binding(
   ref: DefinitionRef,
 ) -> Result(List(#(String, String)), String) {
   use known <- result.try(branches(adapter))
+  branches_binding_in(adapter, known, ref)
+}
+
+/// The same question against an already-discovered branch set.
+///
+/// A caller that asks it about many refs at once (a purge removal set)
+/// discovers `branches` once and reuses it: the branch set cannot change
+/// inside that decision, and discovery is a full store scan.
+pub fn branches_binding_in(
+  adapter: storage.StorageAdapter,
+  known: List(String),
+  ref: DefinitionRef,
+) -> Result(List(#(String, String)), String) {
   use found <- result.try(
     list.try_fold(known, [], fn(acc, branch) {
       use ns <- result.try(namespace.load_current_or_empty(adapter, branch))

@@ -26,7 +26,19 @@ pub fn branches_binding_elsewhere(
   ref: DefinitionRef,
   selected: String,
 ) -> Result(List(#(String, String)), String) {
-  branch_scope.branches_binding(adapter, ref)
+  use known <- result.try(branch_scope.branches(adapter))
+  branches_binding_elsewhere_in(adapter, known, ref, selected)
+}
+
+/// The same question against an already-discovered branch set, for a caller
+/// asking it about many refs at once.
+pub fn branches_binding_elsewhere_in(
+  adapter: storage.StorageAdapter,
+  known: List(String),
+  ref: DefinitionRef,
+  selected: String,
+) -> Result(List(#(String, String)), String) {
+  branch_scope.branches_binding_in(adapter, known, ref)
   |> result.map(fn(found) {
     list.filter(found, fn(pair) { pair.0 != selected })
   })

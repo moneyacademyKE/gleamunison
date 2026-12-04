@@ -5,6 +5,7 @@
 //// resolved to — leaving a binding to a ref nobody can load, which is the exact
 //// lie these commands exist to prevent.
 
+import gleam/bit_array
 import gleam/int
 import gleam/option.{None, Some}
 import gleam/string
@@ -20,7 +21,7 @@ import gleamunison/publication_index
 import gleamunison/storage
 import gleeunit/should
 import simplifile
-import test_ffi.{unique_integer}
+import test_ffi.{pd_counter_get, pd_counter_inc, unique_integer}
 
 fn seeded() {
   let adapter = storage.inmemory()
@@ -343,4 +344,28 @@ pub fn branch_read_failure_is_refused_test() {
       )
     }
   }
+}
+
+/// The branch set is discovered once for the whole removal set, not once per
+/// member. Discovery scans the store for branch pointers, so a per-member
+/// discovery makes the cost of a purge grow with the size of its closure.
+pub fn purge_discovers_the_branch_set_once_for_the_removal_set_test() {
+  let #(adapter, root_ref, _) = pair()
+  bind(adapter, "main", "root", root_ref)
+  let path = index_file("root", root_ref)
+  let key = bit_array.from_string("purge-branch-discovery")
+  let counting =
+    storage.StorageAdapter(..adapter, list_refs: fn() {
+      let _ = pd_counter_inc(key)
+      adapter.list_refs()
+    })
+  let before = pd_counter_get(key)
+  let assert Ok(report) =
+    cli_purge.purge(counting, path, root_ref, "main", False)
+  // The closure has two members, so a per-member discovery would scan the
+  // store three times instead of twice. The first scan is the dependency
+  // snapshot's; the second is the branch set.
+  string.contains(report, "would remove 2 definition(s)") |> should.be_true
+  pd_counter_get(key) - before |> should.equal(2)
+  let assert Ok(_) = simplifile.delete(path)
 }
