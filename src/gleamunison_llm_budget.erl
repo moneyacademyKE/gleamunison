@@ -107,7 +107,7 @@ handle_call({report_success, Provider}, _From, State) ->
         R#row{circuit = circuit_atom(Circuit), failures = Failures}
     end)};
 handle_call({report_failure, Provider}, _From, State) ->
-    Threshold = env_int("GLEAMUNISON_LLM_CIRCUIT_FAILURE_THRESHOLD", 3),
+    Threshold = circuit_failure_threshold(budget_from_env()),
     Now = erlang:system_time(millisecond),
     {reply, {ok, nil}, update_row(State, Provider, fun(R) ->
         Failures = R#row.failures + 1,
@@ -176,6 +176,12 @@ usage_tuple(Row, Budget) ->
     {usage, Tokens0, Cost0, InFlight, Start}.
 
 window_ms({budget, _Tokens, _Cost, _Conc, WindowMs, _Models, _Thresh, _Reset}) -> WindowMs.
+
+%% The threshold rides in the budget tuple, so the failure site reads it
+%% back here instead of re-reading the environment: one parse of the
+%% settings answers every budget question for that operation.
+circuit_failure_threshold({budget, _Tokens, _Cost, _Conc, _WindowMs, _Models,
+                            Thresh, _Reset}) -> Thresh.
 
 circuit_atom(closed) -> closed;
 circuit_atom(half_open) -> half_open;

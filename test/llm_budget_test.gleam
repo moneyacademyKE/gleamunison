@@ -238,6 +238,23 @@ pub fn complete_env_opens_circuit_after_threshold_failures_test() {
   envoy.unset("GLEAMUNISON_LLM_CIRCUIT_FAILURE_THRESHOLD")
 }
 
+pub fn circuit_opens_at_the_budget_threshold_after_one_failure_test() {
+  // The threshold is read back from the budget tuple, not looked up a second
+  // time. At 1 the first failure opens the circuit; an accessor reading the
+  // wrong slot (reset_ms defaults to 30000) would leave it closed and the
+  // next admit would succeed instead of refusing.
+  let assert Ok(Nil) = budget_reset()
+  envoy.set("GLEAMUNISON_LLM_CIRCUIT_FAILURE_THRESHOLD", "1")
+  let assert Ok(Nil) = llm_budget.admit_call("threshold-slot-test", "model")
+  let assert Ok(Nil) = llm_settlement.release("threshold-slot-test")
+  let assert Ok(Nil) = llm_settlement.failure("threshold-slot-test")
+  let after_one = llm_budget.admit_call("threshold-slot-test", "model")
+  let _ = budget_reset()
+  envoy.unset("GLEAMUNISON_LLM_CIRCUIT_FAILURE_THRESHOLD")
+  let assert Error(refusal) = after_one
+  string.contains(refusal, "circuit_open") |> should.be_true
+}
+
 pub fn complete_env_releases_concurrency_slot_after_each_call_test() {
   let assert Ok(Nil) = budget_reset()
   envoy.unset("ANTHROPIC_API_KEY")
