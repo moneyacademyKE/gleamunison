@@ -189,6 +189,21 @@ pub fn completion_decoder() -> decode.Decoder(Completion) {
   decode.success(Completion(content, model, input, output))
 }
 
+/// Decode the house completion body: the codec and the shape owner meet here,
+/// so the two refusal sentences are written once. This is the body
+/// `completion_json` emits and mocks return; a provider wire body goes through
+/// `parse_response` instead.
+pub fn decode_completion(bin: BitArray) -> Result(Completion, String) {
+  case json.decode(bin) {
+    Error(_) -> Error("llm: undecodable completion payload")
+    Ok(dyn) ->
+      case decode.run(dyn, completion_decoder()) {
+        Ok(c) -> Ok(c)
+        Error(_) -> Error("llm: completion shape mismatch")
+      }
+  }
+}
+
 pub fn message_decoder() -> decode.Decoder(Message) {
   use role <- decode.field("role", decode.string)
   use content <- decode.field("content", decode.string)
