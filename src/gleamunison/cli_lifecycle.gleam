@@ -139,6 +139,16 @@ pub fn flag_missing_error(flag: String, usage: String) -> #(Int, String) {
   }
 }
 
+/// The one sentence that explains `--branch` semantics in a usage() tail.
+/// It names `default_branch`, so the wording and the value it describes
+/// cannot drift apart. cli_run appends its own newline at the call site;
+/// unpublish and purge end their usage on the sentence itself.
+pub fn branch_line() -> String {
+  "The branch defaults to "
+  <> default_branch
+  <> "; --branch selects another namespace."
+}
+
 /// The `--store`/`--branch` tail every store-scoped command shares, as data.
 /// `branch` is a plain accumulator with the caller's default already in it,
 /// so a command needs exactly one parser no matter where `--branch` appears

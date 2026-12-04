@@ -395,7 +395,8 @@ fn usage() -> String {
   <> "\n"
   <> "Runs the definition the store holds under that hash, loading its\n"
   <> "dependencies first. The hash is the content hash printed by publish.\n"
-  <> "The branch defaults to main; --branch selects another namespace.\n"
+  <> cli_lifecycle.branch_line()
+  <> "\n"
   <> "\n"
   <> "A value takes no arguments. A function of arity N takes N: each is\n"
   <> "read as an Erlang term (42, 1.5, true, nil, \"text\") and passed as raw\n"

@@ -239,6 +239,15 @@ pub fn a_missing_tail_value_uses_the_shared_sentence_test() {
   |> should.equal(#(cli_result.refused, "--branch needs a name\nUSAGE\n"))
 }
 
+/// The usage sentence names the default branch, so the two cannot drift:
+/// this pin is what fails if either the default or the wording changes.
+pub fn the_branch_usage_sentence_names_the_default_test() {
+  cli_lifecycle.branch_line()
+  |> should.equal(
+    "The branch defaults to main; --branch selects another namespace.",
+  )
+}
+
 /// The shared flag tail: branch is an accumulator carrying the default, so a
 /// command needs one parser no matter where --branch appears. cli_pkg grew a
 /// second parser for exactly this and the second one forgot flags.

@@ -312,5 +312,5 @@ fn usage() -> String {
   <> "Removes a definition and the stored dependencies nothing else uses.\n"
   <> "Dry run by default: prints the removal set and changes nothing until\n"
   <> "--yes. Refuses when something outside that set depends on the ref.\n"
-  <> "The branch defaults to main; --branch selects another namespace."
+  <> cli_lifecycle.branch_line()
 }

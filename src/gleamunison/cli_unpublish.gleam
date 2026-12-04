@@ -286,5 +286,5 @@ fn usage() -> String {
   <> "Retracts a published name: its index line, its namespace binding, and\n"
   <> "its definition bytes. Refuses when another stored definition depends on\n"
   <> "it, or when another name still binds the same content.\n"
-  <> "The branch defaults to main; --branch selects another namespace."
+  <> cli_lifecycle.branch_line()
 }
