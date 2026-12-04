@@ -5,7 +5,6 @@
 //// That swap is the entire point of the ability design.
 
 import gleam/bit_array
-import gleam/dynamic/decode
 import gleam/int
 import gleam/result
 import gleamunison/dynamic_ffi.{from_dynamic, to_dynamic}
@@ -14,8 +13,8 @@ import gleamunison/json
 import gleamunison/llm
 import gleamunison/llm_middleware.{RetryPolicy}
 import gleamunison/llm_types.{
-  type Completion, type Provider, type ProviderConfig, Anthropic, Completion,
-  Message, OpenAI, User,
+  type Completion, type Provider, type ProviderConfig, Anthropic, Message,
+  OpenAI, User,
 }
 import gleamunison/llm_wire
 
@@ -51,15 +50,7 @@ fn command_with_handler_cfg(
     from_dynamic(handler([arg], fn(d) { d }))
   let completion = case result {
     Error(e) -> Error("llm: " <> json.error_text(e))
-    Ok(bin) ->
-      case json.decode(bin) {
-        Error(_) -> Error("llm: undecodable completion payload")
-        Ok(dyn) ->
-          case decode.run(dyn, completion_decoder()) {
-            Ok(c) -> Ok(c)
-            Error(_) -> Error("llm: completion shape mismatch")
-          }
-      }
+    Ok(bin) -> llm_wire.decode_completion(bin)
   }
   completion |> result.map(fn(c) { format_result(Ok(c)) })
 }
@@ -107,14 +98,6 @@ pub fn resolve_config(
   env: EnvLookup,
 ) -> Result(ProviderConfig, String) {
   llm.resolve_config(provider, env)
-}
-
-fn completion_decoder() -> decode.Decoder(Completion) {
-  use content <- decode.field("content", decode.string)
-  use model <- decode.field("model", decode.string)
-  use input_tokens <- decode.field("input_tokens", decode.int)
-  use output_tokens <- decode.field("output_tokens", decode.int)
-  decode.success(Completion(content, model, input_tokens, output_tokens))
 }
 
 fn format_result(r: Result(Completion, String)) -> String {
