@@ -5,6 +5,10 @@
 //// anywhere), whether unverified content may execute, and which branch a
 //// session or command is bound to. All three are resolved through the live
 //// configuration layer and passed in as data.
+////
+//// The shared CLI refusal vocabulary also lives here: the sentences more than
+//// one command renders for the same mistake, so a wording change happens once
+//// instead of in every copy.
 
 import filepath
 import gleam/option.{type Option, None, Some}
@@ -17,6 +21,10 @@ const default_dir = ".gleamunison"
 const store_file = "store.dets"
 
 const manifest_file = "published"
+
+/// `--load` given with nothing after it. A constant because nothing in the
+/// sentence varies between the commands that accept the flag.
+pub const load_needs_a_path = "--load needs a file path"
 
 /// The branch a store-scoped command runs against when `--branch` is absent.
 /// The commands that peel `--store`/`--branch` take their default from here
@@ -147,6 +155,13 @@ pub fn branch_line() -> String {
   "The branch defaults to "
   <> default_branch
   <> "; --branch selects another namespace."
+}
+
+/// An argument the command does not recognise. The sentence only, not a
+/// #(Int, String): callers keep their own exit-code policy, and the four that
+/// render this disagree about it.
+pub fn unknown_argument(arg: String) -> String {
+  "unknown argument: " <> arg
 }
 
 /// The `--store`/`--branch` tail every store-scoped command shares, as data.
