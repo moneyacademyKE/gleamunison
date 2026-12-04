@@ -43,14 +43,16 @@ fn with_absent_config(check: fn() -> a) -> a {
 
 pub fn the_default_store_dir_is_dot_gleamunison_test() {
   envoy.unset("GLEAMUNISON_STORE_DIR")
-  cli_lifecycle.resolve_store_dir() |> should.equal(Ok(".gleamunison"))
-  cli_lifecycle.resolve_store_path()
-  |> should.equal(Ok(".gleamunison/store.dets"))
+  let assert Ok(context) = cli_lifecycle.resolve_context(None)
+  cli_lifecycle.root_dir(context) |> should.equal(".gleamunison")
+  cli_lifecycle.store_path(context)
+  |> should.equal(".gleamunison/store.dets")
 }
 
 pub fn an_absolute_override_wins_test() {
   with_store_dir("/tmp/some-store", fn() {
-    cli_lifecycle.resolve_store_dir() |> should.equal(Ok("/tmp/some-store"))
+    let assert Ok(context) = cli_lifecycle.resolve_context(None)
+    cli_lifecycle.root_dir(context) |> should.equal("/tmp/some-store")
   })
 }
 
@@ -65,7 +67,7 @@ pub fn a_relative_override_is_refused_test() {
   // A relative store resolved against the wrong working directory looks
   // empty, and an empty store reads as "your definition was never published".
   with_store_dir("relative/store", fn() {
-    let assert Error(message) = cli_lifecycle.resolve_store_dir()
+    let assert Error(message) = cli_lifecycle.resolve_context(None)
     message
     |> should.equal(
       "GLEAMUNISON_STORE_DIR must be an absolute path, got: relative/store",
@@ -92,7 +94,8 @@ pub fn a_relative_explicit_store_is_refused_test() {
 
 pub fn an_empty_override_falls_back_to_the_default_test() {
   with_store_dir("", fn() {
-    cli_lifecycle.resolve_store_dir() |> should.equal(Ok(".gleamunison"))
+    let assert Ok(context) = cli_lifecycle.resolve_context(None)
+    cli_lifecycle.root_dir(context) |> should.equal(".gleamunison")
   })
 }
 
@@ -134,7 +137,10 @@ pub fn a_toml_store_dir_beats_the_environment_test() {
 
   envoy.set("GLEAMUNISON_CONFIG", config_path)
   envoy.set("GLEAMUNISON_STORE_DIR", "/tmp/env-store")
-  let result = cli_lifecycle.resolve_store_dir()
+  let result = case cli_lifecycle.resolve_context(None) {
+    Ok(context) -> Ok(cli_lifecycle.root_dir(context))
+    Error(err) -> Error(err)
+  }
   envoy.unset("GLEAMUNISON_CONFIG")
   envoy.unset("GLEAMUNISON_STORE_DIR")
   let _ = simplifile.delete(config_path)
@@ -150,18 +156,13 @@ pub fn a_malformed_config_file_is_reported_test() {
   let assert Ok(_) = simplifile.write(config_path, "GLEAMUNISON_STORE_DIR =\n")
 
   envoy.set("GLEAMUNISON_CONFIG", config_path)
-  let result = cli_lifecycle.resolve_store_dir()
+  let assert Error(message) = cli_lifecycle.resolve_context(None)
   envoy.unset("GLEAMUNISON_CONFIG")
   let _ = simplifile.delete(config_path)
   let _ = simplifile.delete(dir)
 
-  case result {
-    Error(message) -> {
-      string.contains(message, config_path) |> should.be_true
-      string.contains(message, "unexpected") |> should.be_true
-    }
-    Ok(_) -> panic as "malformed configuration was silently ignored"
-  }
+  string.contains(message, config_path) |> should.be_true
+  string.contains(message, "unexpected") |> should.be_true
 }
 
 /// The branch default is one decision with one owner: purge, unpublish, pkg and

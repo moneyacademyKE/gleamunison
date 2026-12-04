@@ -41,11 +41,6 @@ pub fn default_store_dir() -> String {
 /// A relative override is refused rather than guessed at — a store resolved
 /// against the wrong working directory looks empty, and an empty store reads
 /// as "your definition was never published".
-pub fn resolve_store_dir() -> Result(String, String) {
-  use cfg <- result.try(config.load())
-  store_dir_from(cfg)
-}
-
 fn store_dir_from(cfg: Config) -> Result(String, String) {
   use value <- result.try(config.optional_string(cfg, "GLEAMUNISON_STORE_DIR"))
   case value {
