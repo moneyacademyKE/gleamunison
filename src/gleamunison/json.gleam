@@ -6,6 +6,7 @@
 //// disagree about how a value becomes JSON, or how a string is escaped, are
 //// two contracts and not one.
 
+import gleam/bit_array
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/int
@@ -17,6 +18,16 @@ pub fn encode(term: a) -> Result(BitArray, BitArray)
 
 @external(erlang, "gleamunison_json", "decode")
 pub fn decode(bin: BitArray) -> Result(a, BitArray)
+
+/// Render the error bytes `decode` returns. A payload that is not valid UTF-8
+/// renders as `<non-utf8>` rather than crashing, and every boundary that
+/// reports a decode failure uses this one rendering.
+pub fn error_text(bin: BitArray) -> String {
+  case bit_array.to_string(bin) {
+    Ok(text) -> text
+    Error(_) -> "<non-utf8>"
+  }
+}
 
 /// Render a runtime term as JSON: native where the shape is unambiguous,
 /// tagged for constructors, opaque where JSON has no honest representation.
