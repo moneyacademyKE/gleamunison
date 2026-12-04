@@ -7,17 +7,11 @@
 %%   2. the loaded application's priv dir        - Hex consumers, installs
 %%   3. the repository (priv/datalog, then gleamunison_datalog/src) - dev
 %%
-%% Both functions fail closed with {error, nil}: no path guessing, no
+%% The function fails closed with {error, nil}: no path guessing, no
 %% silent fallback to a stale copy.
 -module(gleamunison_engine_locator).
 
--export([read_embedded/1, priv_datalog_dir/0]).
-
-%% Read one engine file out of the running escript's embedded archive.
-%% Outside an escript (gleam run, gleam test) this returns not-found.
--spec read_embedded(binary()) -> {ok, binary()} | {error, nil}.
-read_embedded(Name) ->
-    gleamunison_archive:read_embedded(Name).
+-export([priv_datalog_dir/0]).
 
 %% Absolute priv/datalog directory of the loaded application. This is what
 %% makes the engine work for a Hex consumer, whose cwd is their own project.

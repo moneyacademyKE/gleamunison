@@ -83,7 +83,7 @@ fn parse_source(
   })
 }
 
-@external(erlang, "gleamunison_engine_locator", "read_embedded")
+@external(erlang, "gleamunison_archive", "read_embedded")
 fn read_embedded(name: String) -> Result(String, Nil)
 
 @external(erlang, "gleamunison_engine_locator", "priv_datalog_dir")
