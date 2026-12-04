@@ -389,8 +389,5 @@ fn int_str(i: Int) -> String {
 }
 
 fn bit_to_string(b: BitArray) -> String {
-  case bit_array.to_string(b) {
-    Ok(s) -> s
-    Error(_) -> "<non-utf8>"
-  }
+  json.error_text(b)
 }
