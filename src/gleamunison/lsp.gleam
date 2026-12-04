@@ -200,7 +200,7 @@ fn publish(uri: String, diagnostics: List(Diagnostic)) -> String {
 /// Parse + elaborate source text, returning one diagnostic per error.
 /// Pure: no compilation, no loading, no handlers. Spans come through as
 /// 1-based from elaboration; LSP gets them 0-based.
-pub fn diagnose(source: String) -> List(Diagnostic) {
+fn diagnose(source: String) -> List(Diagnostic) {
   let tokens = lexer.tokenize(source)
   case verify.parse_all_sexprs(tokens, []) {
     Error(e) -> [

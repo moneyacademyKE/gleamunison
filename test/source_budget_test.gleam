@@ -7,6 +7,7 @@ import gleamunison/elab_types
 import gleamunison/formatter
 import gleamunison/identity
 import gleamunison/lsp
+import gleamunison/lsp_types
 import gleamunison/mcp_session
 import gleamunison/parser
 import gleamunison/repl_eval
@@ -24,9 +25,20 @@ pub fn deep_source_refuses_at_parser_formatter_lsp_and_datalog_test() {
   let source = deep_source()
   parser.parse_string(source) |> should.be_error
   formatter.format_source(source) |> should.be_error
-  let assert [diagnostic] = lsp.diagnose(source)
-  string.contains(diagnostic.message, "source limit") |> should.equal(True)
+  let assert [diagnostic] = lsp_diagnostics(source)
+  string.contains(diagnostic, "source limit") |> should.equal(True)
   cli_datalog.eval_source(source) |> should.be_error
+}
+
+/// Drive the real didOpen handler and return its published notifications,
+/// so the assertion goes through the surface an editor would hit.
+fn lsp_diagnostics(source: String) -> List(String) {
+  let body =
+    "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":\"file:///tmp/deep.lisp\",\"text\":\""
+    <> source
+    <> "\"}}}"
+  let #(replies, _) = lsp.handle_message(body, lsp_types.new_state())
+  replies
 }
 
 pub fn byte_limit_applies_before_grapheme_token_allocation_test() {
