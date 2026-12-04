@@ -79,14 +79,7 @@ fn complete_env_with(
           ),
         )
       let completion = case result {
-        Error(e) ->
-          Error(
-            "llm: "
-            <> case bit_array.to_string(e) {
-              Ok(s) -> s
-              Error(_) -> "<non-utf8>"
-            },
-          )
+        Error(e) -> Error("llm: " <> json.error_text(e))
         Ok(bin) ->
           case json.decode(bin) {
             Error(_) -> Error("llm: undecodable completion payload")
@@ -210,7 +203,7 @@ fn perform(
         Ok(bin) -> {
           case json.decode(bin) {
             Error(e) ->
-              Error(DecodeError("messages json: " <> llm_wire.unwrap_bit(e)))
+              Error(DecodeError("messages json: " <> json.error_text(e)))
             Ok(dyn) -> {
               case decode.run(dyn, decode.list(llm_wire.message_decoder())) {
                 Error(_) -> Error(DecodeError("messages shape mismatch"))
@@ -229,7 +222,7 @@ fn perform(
                     Error(http_client.HttpError(reason)) ->
                       Error(TransportError(reason))
                     Ok(resp) -> {
-                      let body_str = llm_wire.unwrap_bit(http_client.body(resp))
+                      let body_str = json.error_text(http_client.body(resp))
                       case
                         llm_wire.parse_response(
                           cfg.provider,
