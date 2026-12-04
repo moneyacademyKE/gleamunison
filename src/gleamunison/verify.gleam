@@ -128,16 +128,15 @@ fn convert_bootstrap_type(t: bootstraps.BootstrapType) -> elab_types.Typ {
   }
 }
 
-/// Read a file to its surface terms: read, tokenize, parse, convert, and
-/// require well-formed forms. One owner for the pipeline so every caller
-/// renders the same failure the same way: parse and s-expression errors
-/// carry line and column, and a read failure names the file error as a
-/// sentence. Bootstrap, folding, and evaluation stay with the callers.
-fn read_terms(path: String) -> Result(List(SurfaceTerm), String) {
-  use content <- result.try(case simplifile.read(path) {
-    Ok(content) -> Ok(content)
-    Error(e) -> Error("Failed to read file: " <> simplifile.describe_error(e))
-  })
+/// The one owner of text -> well-formed surface terms: tokenize, parse,
+/// convert, and require well-formed forms, rendering the same two failures
+/// every caller sees (line and column, no caller vocabulary). A caller that
+/// needs the SPAN rather than a sentence (the LSP) uses parse_all_sexprs and
+/// terms_from_sexprs directly. Bootstrap, folding, and evaluation stay with
+/// the callers.
+pub fn terms_from_content(
+  content: String,
+) -> Result(List(SurfaceTerm), String) {
   let tokens = lexer.tokenize(content)
   use exprs <- result.try(case parse_all_sexprs(tokens, []) {
     Ok(exprs) -> Ok(exprs)
@@ -148,6 +147,17 @@ fn read_terms(path: String) -> Result(List(SurfaceTerm), String) {
     Error(e) -> Error("S-Expression Error: " <> lexer.describe_error(e))
   })
   require_forms(terms)
+}
+
+/// Read a file to its surface terms: the file half of the pipeline, so a read
+/// failure names the file error as a sentence. The text half is
+/// terms_from_content.
+fn read_terms(path: String) -> Result(List(SurfaceTerm), String) {
+  use content <- result.try(case simplifile.read(path) {
+    Ok(content) -> Ok(content)
+    Error(e) -> Error("Failed to read file: " <> simplifile.describe_error(e))
+  })
+  terms_from_content(content)
 }
 
 /// Shared pipeline: read_terms, bootstrap, evaluate. Returns the value of

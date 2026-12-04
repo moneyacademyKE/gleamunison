@@ -3,7 +3,6 @@
 
 import gleam/result
 import gleamunison/elab_types.{type SurfaceDef}
-import gleamunison/lexer
 import gleamunison/repl_eval
 import gleamunison/types.{type TypeCache, empty_cache}
 import gleamunison/verify
@@ -17,18 +16,7 @@ pub type LoadedSource {
 }
 
 pub fn load(source: String) -> Result(LoadedSource, String) {
-  let tokens = lexer.tokenize(source)
-  use exprs <- result.try(
-    verify.parse_all_sexprs(tokens, [])
-    |> result.map_error(fn(e) { "Parse Error: " <> lexer.describe_error(e) }),
-  )
-  use terms <- result.try(
-    verify.terms_from_sexprs(exprs, [])
-    |> result.map_error(fn(e) {
-      "S-Expression Error: " <> lexer.describe_error(e)
-    }),
-  )
-  use terms <- result.try(verify.require_forms(terms))
+  use terms <- result.try(verify.terms_from_content(source))
   let init_defs = verify.get_init_defs()
   let #(cache, bootstrap) = repl_eval.bootstrap_defs(init_defs, empty_cache())
   use #(cache, definitions) <- result.try(verify.fold_defines(
