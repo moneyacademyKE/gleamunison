@@ -5,6 +5,7 @@
 import gleam/int
 import gleam/io
 import gleam/list
+import gleamunison/cli_lifecycle
 import gleamunison/http
 import gleamunison/mcp_server
 
@@ -35,12 +36,12 @@ fn parse_args(
   case args {
     [] -> Ok(#(port, list.reverse(loads)))
     ["--load", path, ..rest] -> parse_args(rest, port, [path, ..loads])
-    ["--load"] -> Error("--load needs a file path")
+    ["--load"] -> Error(cli_lifecycle.load_needs_a_path)
     [arg, ..rest] ->
       case int.parse(arg) {
         Ok(p) if p > 0 && p <= 65_535 -> parse_args(rest, p, loads)
         Ok(_) -> Error("port must be between 1 and 65535")
-        Error(_) -> Error("unknown argument: " <> arg)
+        Error(_) -> Error(cli_lifecycle.unknown_argument(arg))
       }
   }
 }
