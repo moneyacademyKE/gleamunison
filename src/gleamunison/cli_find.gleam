@@ -9,6 +9,7 @@ import gleam/io
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
+import gleamunison/cli_lifecycle
 import gleamunison/cli_result
 import gleamunison/identity
 import gleamunison/mcp_session
@@ -42,7 +43,7 @@ fn parse_args(
       ))
     ["--load", path, ..rest] ->
       parse_args(rest, query_parts, [path, ..loads], limit)
-    ["--load"] -> Error("--load needs a file path")
+    ["--load"] -> Error(cli_lifecycle.load_needs_a_path)
     ["--limit", n, ..rest] ->
       case int.parse(n) {
         Ok(l) if l > 0 -> parse_args(rest, query_parts, loads, l)
