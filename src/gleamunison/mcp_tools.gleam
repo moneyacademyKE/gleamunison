@@ -22,22 +22,31 @@ pub fn names_json(names: List(String)) -> String {
   json.array(parts)
 }
 
+/// Render the refusal in the vocabulary every MCP tool shares. A boundary with
+/// its own grammar (generation_request's `agent_generate: ` prefix) maps the
+/// typed error itself instead of calling this.
+pub fn describe_string_arg(error: StringArgError) -> String {
+  case error {
+    Missing(k) -> "missing argument: " <> k
+    NotAString(k) -> "argument must be a string: " <> k
+    Empty(k) -> "empty argument: " <> k
+  }
+}
+
 pub fn string_arg(
   args: Dict(String, Dynamic),
   key: String,
 ) -> Result(String, String) {
   case string_arg_typed(args, key) {
     Ok(value) -> Ok(value)
-    Error(Missing(k)) -> Error("missing argument: " <> k)
-    Error(NotAString(k)) -> Error("argument must be a string: " <> k)
-    Error(Empty(k)) -> Error("empty argument: " <> k)
+    Error(error) -> Error(describe_string_arg(error))
   }
 }
 
 /// The one owner of "read a required String argument". Says WHICH thing went
 /// wrong; callers pick their own sentence. A boundary that accepts an empty
 /// string uses this directly, one that does not uses `non_empty_string_arg`.
-pub fn string_arg_typed(
+fn string_arg_typed(
   args: Dict(String, Dynamic),
   key: String,
 ) -> Result(String, StringArgError) {
