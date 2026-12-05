@@ -3,33 +3,30 @@
 ## Architecture
 
 The Gleamunison Language Server Protocol backend provides IDE integration
-for autocomplete, go-to-definition, hover-type, and inline diagnostics.
+over stdio using JSON-RPC 2.0. `lsp.gleam` owns the protocol and the
+document store. `lsp_features.gleam` owns hover, go-to-definition, and
+completion. The feature handlers are pure: a message and the document
+store go in, reply strings come out. There is no ETS cache and no
+background elaborator.
 
-### Protocol
+## Capabilities
 
-The LSP server communicates over stdio using JSON-RPC 2.0. It implements
-the following capabilities:
+`initialize` advertises all four. The dispatcher in `lsp.gleam` answers
+each one.
 
-| Capability | Status | Description |
+| Capability | Status | What it does |
 |---|---|---|
-| `textDocument/completion` | Planned | Context-aware identifier completion |
-| `textDocument/hover` | Planned | Type-on-hover information |
-| `textDocument/definition` | Planned | Go-to-definition navigation |
-| `textDocument/diagnostics` | Planned | Inline type errors and warnings |
+| `textDocument/didOpen`, `textDocument/didChange` | Shipped | Store the buffer and publish diagnostics |
+| `textDocument/completion` | Shipped | Identifiers in scope at the cursor |
+| `textDocument/hover` | Shipped | The type at the cursor |
+| `textDocument/definition` | Shipped | The binding the name resolves to |
 
-### Implementation Strategy
+Diagnostics are published as `textDocument/publishDiagnostics`. They are
+not a separate request method.
 
-1. **Parse current buffer** — Tokenize + parse the S-expression content
-2. **Elaborate in background** — Run elaborator to produce typed AST
-3. **Cache results** — Store type information per-file in ETS
-4. **Respond to requests** — Look up cached information for the position
-
-### Sever Integration
+## Editor setup
 
 ```sh
-# VS Code
-code --install-extension gleamunison-lsp
-
 # Helix
 [language-server.gleamunison]
 command = "gleamunison"
@@ -41,12 +38,13 @@ let g:lsp_settings = {
   \ }
 ```
 
-### API Endpoints (partial, planned for v1.1)
+No VS Code extension is published. `code --install-extension
+gleamunison-lsp` installs nothing.
+
+## Wire shape
 
 ```json
-// Completion request
-{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"file:///test.gleam"},"position":{"line":10,"character":5}}}
-
-// Completion response
-{"jsonrpc":"2.0","result":[{"label":"add","detail":"Int -> Int -> Int","kind":3}]}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"file:///test.lisp"},"position":{"line":10,"character":5}}}
 ```
+
+The buffer is Unison surface syntax, an `.lisp` file, not `.gleam`.
