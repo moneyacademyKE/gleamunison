@@ -60,8 +60,8 @@ Replaced the local level verify execution checks with standardized VM assertion 
 ## 🔴 Planned Refactoring & Security Hardening (Recommendations)
 
 ### 6.3 Cleanup Babashka Tooling (P2)
-- Replace all imperative `atom`/`swap!` constructs in scripts with functional `reduce`/`map`/`filter` pipelines.
-- Extract common helper functions (`sorted-batches`, `latest-level`, playbook parsing) into a shared `scripts/lib/common.clj` module.
-- Eliminate hardcoded paths in scripts (`regenerate_batches.clj`) and use relative project-root paths.
-- Add error recovery, try/catch handlers, and file backup routines in scripts that perform direct file refactoring/mutations.
+- Replace remaining imperative `atom`/`swap!` constructs in scripts with functional `reduce`/`map`/`filter` pipelines.
+- `latest-level` is written twice, and the two copies do not agree: `scripts/dogfood_loop.clj` reads `src/dogfood_data.json`, while `scripts/loop_infinite.clj` scans `dogfood_v*.gleam` files. One owner should read the JSON database, which is the live level store.
+- `regenerate_batches.clj` and `scripts/lib/common.clj` do not exist. Do not extract helpers into a module that is not there.
+- Scripts that mutate files still want error recovery and a backup before the write.
 
