@@ -55,7 +55,7 @@ pub fn complete_with(
       case json.decode(bin) {
         Error(_) -> Error("llm: undecodable completion payload")
         Ok(dyn) ->
-          case decode.run(dyn, completion_decoder()) {
+          case decode.run(dyn, llm_wire.completion_decoder()) {
             Ok(c) -> Ok(c)
             Error(_) -> Error("llm: completion shape mismatch")
           }
@@ -93,19 +93,6 @@ fn provider_flag(flag: String) -> Result(Provider, Nil) {
 
 fn identity(d: Dynamic) -> Dynamic {
   d
-}
-
-fn completion_decoder() -> decode.Decoder(Completion) {
-  use content <- decode.field("content", decode.string)
-  use model <- decode.field("model", decode.string)
-  use input_tokens <- decode.field("input_tokens", decode.int)
-  use output_tokens <- decode.field("output_tokens", decode.int)
-  decode.success(llm_types.Completion(
-    content,
-    model,
-    input_tokens,
-    output_tokens,
-  ))
 }
 
 fn format_result(r: Result(Completion, String)) -> String {
