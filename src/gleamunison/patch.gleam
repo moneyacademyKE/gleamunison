@@ -1,9 +1,13 @@
 //// Named update-propagation patches (Unison's `patch` entity, our shape).
 ////
 //// A patch is a named, content-addressed set of replacements
-//// old-ref → new-ref. Applying it rewrites every definition that
-//// references a replaced ref and re-hashes the result: the "rewrite
-//// dependents" wave, as data. Iterating to a fixpoint is the cascade.
+//// old-ref → new-ref. `dependents` is the only production entry: the
+//// read probe the generation loop reports from. The write wave —
+//// new/add/lookup/hash_of/apply_to_defs/rewrite_term — implements the
+//// apply semantics (rewrite every definition that references a replaced
+//// ref, re-hash the result), and no production caller drives it yet:
+//// it is exercised from test/patch_test.gleam, stays pub for that, and
+//// is recorded as a keep in the dead-export sweep.
 
 import gleam/bit_array
 import gleam/list
