@@ -172,6 +172,11 @@ fn case_refs(c: SCase) -> List(String) {
 
 /// Build index data as a flat list of triples, not a nested let per datom.
 /// The native engine folds the data; generated source obeys normal admission.
+///
+/// Test-only entry (bk-2052). Production consumers go through
+/// datoms_of_entries. The two callers are codebase_index_test and
+/// source_budget_test, which checks that generated index source does not
+/// spend depth per datom, so the function stays public.
 pub fn index_source(defs: List(#(String, SurfaceDef))) -> String {
   render_index(datoms_of(defs))
 }
@@ -201,6 +206,11 @@ const prelude_source =
 
 /// Evaluate an index script under the native datalog engine. The engine
 /// sources are prepended (same path the datalog CLI uses).
+///
+/// Test-only entry (bk-2052), and the ADR 0075 zero-call canary: the graph
+/// probe traces this compiled atom and asserts the graph queries never call
+/// it. Privatizing keeps the atom, but deleting it would make that count
+/// meaningless, so the function stays.
 pub fn eval_index_source(script: String) -> Result(String, String) {
   use engine_src <- result.try(cli_datalog.read_engine())
   cli_datalog.eval_source(engine_src <> "\n" <> script)
