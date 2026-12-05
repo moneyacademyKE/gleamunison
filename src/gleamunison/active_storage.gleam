@@ -9,6 +9,7 @@ import gleamunison/identity.{
   type DefinitionRef, Ref, hash_from_bytes, hash_to_bytes,
 }
 import gleamunison/storage.{type StorageAdapter}
+import simplifile
 
 @external(erlang, "gleamunison_storage", "active")
 fn active_ffi() -> Result(Dynamic, String)
@@ -36,6 +37,10 @@ pub fn active_or_open() -> Result(StorageAdapter, String) {
     Ok(backend) -> Ok(adapter(from_dynamic(backend)))
     Error(_) -> {
       use path <- result.try(cli_lifecycle.resolve_store_path())
+      use _ <- result.try(
+        simplifile.create_directory_all(storage.directory_of(path))
+        |> result.map_error(simplifile.describe_error),
+      )
       storage.dets(path) |> result.map_error(storage.describe_error)
     }
   }

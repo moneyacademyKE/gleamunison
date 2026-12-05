@@ -46,20 +46,8 @@ ensure_storage() ->
     end.
 
 open_store() ->
-    case try gleamunison@cli_lifecycle:resolve_store_path() of
-        Result -> Result
-    catch
-        _:_ -> {error, <<"store path unavailable">>}
-    end of
-        {ok, Path} ->
-            _ = filelib:ensure_dir(binary_to_list(Path)),
-            case gleamunison_storage:dets_new(Path) of
-                {ok, _} -> ok;
-                {error, Reason} -> {error, Reason}
-            end;
-        %% A configured DETS store that cannot be opened is not a reason to
-        %% silently run on volatile ETS. Refuse so readiness and the operator
-        %% see the storage error instead of a healthy empty store.
+    case gleamunison@active_storage:active_or_open() of
+        {ok, _Adapter} -> ok;
         {error, Reason} -> {error, Reason}
     end.
 
