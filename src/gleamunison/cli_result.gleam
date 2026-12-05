@@ -22,6 +22,12 @@ pub const refused = 1
 
 pub const unresolvable = 2
 
+/// A plain string failure is the unresolvable code. Prefixes that change the
+/// sentence stay at the call site; this names the decision, not the wording.
+pub fn unresolvable_error(message: String) -> #(Int, String) {
+  #(unresolvable, message)
+}
+
 pub fn finish(result: Result(Nil, String)) -> Nil {
   case result {
     Ok(Nil) -> Nil

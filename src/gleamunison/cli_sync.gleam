@@ -27,7 +27,7 @@ pub fn command(args: List(String)) -> Result(Nil, #(Int, String)) {
   ))
   use context <- result.try(
     cli_lifecycle.resolve_context(store_override)
-    |> result.map_error(fn(message) { #(cli_result.unresolvable, message) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   let store_path = cli_lifecycle.store_path(context)
   use output <- result.try(

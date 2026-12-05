@@ -66,11 +66,11 @@ fn execute(args: List(String)) -> Result(String, #(Int, String)) {
   )
   use ref <- result.try(
     identity.parse_ref_hex(hash)
-    |> result.map_error(fn(message) { #(cli_result.unresolvable, message) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   use context <- result.try(
     cli_lifecycle.resolve_context(store_override)
-    |> result.map_error(fn(message) { #(cli_result.unresolvable, message) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   let store_path = cli_lifecycle.store_path(context)
   let branch = case branch_override {
@@ -79,7 +79,7 @@ fn execute(args: List(String)) -> Result(String, #(Int, String)) {
   }
   use allow_unverified <- result.try(
     cli_lifecycle.resolve_allow_unverified()
-    |> result.map_error(fn(message) { #(cli_result.unresolvable, message) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   case allow_unverified {
     True ->
@@ -89,25 +89,23 @@ fn execute(args: List(String)) -> Result(String, #(Int, String)) {
       )
     False -> Nil
   }
-  use output <- result.try(
-    cli_store.with_dets_mapped(
-      store_path,
-      fn(adapter) {
-        use _ <- result.try(preflight_branch(adapter, branch_override, ref))
-        render_output(
-          adapter,
-          cli_lifecycle.root_dir(context),
-          ref,
-          branch,
-          call_args,
-          allow_unverified,
-          json,
-          inspect,
-        )
-      },
-      fn(message) { #(cli_result.unresolvable, message) },
-    ),
-  )
+  use output <- result.try(cli_store.with_dets_mapped(
+    store_path,
+    fn(adapter) {
+      use _ <- result.try(preflight_branch(adapter, branch_override, ref))
+      render_output(
+        adapter,
+        cli_lifecycle.root_dir(context),
+        ref,
+        branch,
+        call_args,
+        allow_unverified,
+        json,
+        inspect,
+      )
+    },
+    cli_result.unresolvable_error,
+  ))
   Ok(output)
 }
 

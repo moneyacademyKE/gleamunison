@@ -43,18 +43,18 @@ fn run(args: List(String)) -> Result(String, #(Int, String)) {
   ))
   use ref <- result.try(
     identity.parse_ref_hex(hash)
-    |> result.map_error(fn(message) { #(cli_result.unresolvable, message) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   use context <- result.try(
     cli_lifecycle.resolve_context(store_override)
-    |> result.map_error(fn(message) { #(cli_result.unresolvable, message) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   let store_path = cli_lifecycle.store_path(context)
   let manifest_path = cli_lifecycle.manifest_path(context)
   cli_store.with_dets_mapped(
     store_path,
     fn(adapter) { purge(adapter, manifest_path, ref, branch, confirmed) },
-    fn(message) { #(cli_result.unresolvable, message) },
+    cli_result.unresolvable_error,
   )
 }
 

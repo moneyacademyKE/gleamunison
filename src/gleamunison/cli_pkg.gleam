@@ -120,7 +120,7 @@ fn install(args: List(String)) -> Result(Nil, #(Int, String)) {
   use _ <- result.try(
     manifest.ref_from_hex(hash_hex)
     |> result.map(fn(_) { Nil })
-    |> result.map_error(fn(message) { #(cli_result.unresolvable, message) }),
+    |> result.map_error(cli_result.unresolvable_error),
   )
   use output <- result.try(cli_store.with_dets_mapped(
     store_path,
