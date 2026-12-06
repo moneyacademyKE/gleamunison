@@ -47,7 +47,6 @@ fn level_number(lvl: dogfood_data.LevelData) -> Int {
     dogfood_data.CompileLet(n, _) -> n
     dogfood_data.CompileList(n, _) -> n
     dogfood_data.Elaborate(n, _) -> n
-    dogfood_data.LoaderLimit(n, _, _) -> n
     dogfood_data.CodebaseInsert(n, _, _) -> n
     dogfood_data.StorageStress(n, _) -> n
     dogfood_data.CrossRef(n, _) -> n

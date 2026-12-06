@@ -3,7 +3,7 @@
     hash_bytes/1, hash_equal/2,
     compile_source/1, load_binary/2, module_available/1, module_exports/1, string_to_binary/1,
     hex_to_bytes/1,
-    unload_binary/1, soft_purge_binary/1,
+    unload_binary/1,
     binary_to_erl_literal/1,
     halt_failure/0, halt_failure_code/1,
     application_version/0,
@@ -14,7 +14,6 @@
     corrupt_handler_stack/1, assert_throws_corrupted_stack/1,
     render_term/1, parse_term_arg/1, term_to_json/2, json_quote/1,
     argv_to_binary/1,
-    test_soft_purge_scenario/0,
     load_dogfood_levels_resolved/0
 ]).
 
@@ -149,15 +148,6 @@ unload_binary(Mod) ->
     code:purge(ModuleAtom),
     {ok, nil}.
 
-soft_purge_binary(Mod) ->
-    ModuleAtom = case is_binary(Mod) of
-        true -> erlang:binary_to_atom(Mod, utf8);
-        false -> Mod
-    end,
-    code:delete(ModuleAtom),
-    Res = code:soft_purge(ModuleAtom),
-    {ok, Res}.
-
 %% @private Test helpers
 corrupt_handler_stack(Val) ->
     erlang:put({gleamunison_handlers}, Val), ok.
@@ -175,21 +165,6 @@ assert_throws_corrupted_stack(Fun) ->
         %% valid empty stack behind or every later effects test fails.
         erlang:put({gleamunison_handlers}, {trusted_stack, []})
     end.
-
-test_soft_purge_scenario() ->
-    Source = <<"-module('m_purge_test').\n-export([loop/0]).\nloop() -> timer:sleep(1000), loop().\n">>,
-    {ok, Bin} = compile_source(Source),
-    {module, m_purge_test} = code:load_binary(m_purge_test, "nofile", Bin),
-    Pid = spawn(fun() -> m_purge_test:loop() end),
-    timer:sleep(50),
-    code:delete(m_purge_test),
-    PurgeRes1 = code:soft_purge(m_purge_test),
-    exit(Pid, kill),
-    timer:sleep(50),
-    PurgeRes2 = code:soft_purge(m_purge_test),
-    code:delete(m_purge_test),
-    code:purge(m_purge_test),
-    {ok, {PurgeRes1, PurgeRes2}}.
 
 %% Render a runtime value the way the REPL does. One renderer for the CLI text
 %% path and the log, so a value never has two spellings. UTF-8 text renders as
@@ -407,7 +382,6 @@ map_to_level(#{<<"n">> := N, <<"t">> := T, <<"args">> := Args}) ->
         <<"CompileLet">> -> {compile_let, N, to_integer(lists:nth(1, Args))};
         <<"CompileList">> -> {compile_list, N, [to_integer(X) || X <- Args]};
         <<"Elaborate">> -> {elaborate, N, lists:nth(1, Args)};
-        <<"LoaderLimit">> -> {loader_limit, N, to_integer(lists:nth(1, Args)), to_integer(lists:nth(2, Args))};
         <<"CodebaseInsert">> -> {codebase_insert, N, to_integer(lists:nth(1, Args)), to_integer(lists:nth(2, Args))};
         <<"StorageStress">> -> {storage_stress, N, to_integer(lists:nth(1, Args))};
         <<"CrossRef">> -> {cross_ref, N, to_integer(lists:nth(1, Args))};

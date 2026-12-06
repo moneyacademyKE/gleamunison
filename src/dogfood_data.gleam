@@ -6,7 +6,6 @@ pub type LevelData {
   CompileLet(n: Int, val: Int)
   CompileList(n: Int, elements: List(Int))
   Elaborate(n: Int, lit: String)
-  LoaderLimit(n: Int, limit: Int, count: Int)
   CodebaseInsert(n: Int, count: Int, mult: Int)
   StorageStress(n: Int, count: Int)
   CrossRef(n: Int, val: Int)

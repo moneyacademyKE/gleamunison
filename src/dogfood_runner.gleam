@@ -92,25 +92,6 @@ pub fn run_level(lvl: LevelData) -> Nil {
       io.println("Elab: OK")
       level_ok(n)
     }
-    dogfood_data.LoaderLimit(n, limit, count) -> {
-      io.println("--- loader limit ---")
-      let ldr = loader.new_loader_with_limit(limit)
-      let defs =
-        list.map(range(1, count), fn(i) {
-          let d = ast.TermDef(ast.Int(i), ast.Builtin(ast.IntType))
-          let h = Ref(codebase.hash_of_definition(d))
-          #(h, d)
-        })
-      let assert Ok(_) =
-        list.fold(defs, Ok(ldr), fn(acc, p) {
-          case acc {
-            Ok(l) -> loader.ensure_loaded(l, p.0, p.1)
-            Error(e) -> Error(e)
-          }
-        })
-      io.println("limit: OK")
-      level_ok(n)
-    }
     dogfood_data.CodebaseInsert(n, count, mult) -> {
       io.println("--- codebase insert ---")
       let defs =

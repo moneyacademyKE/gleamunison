@@ -620,9 +620,15 @@ The `get_int`/`get_bool`/`get_string` functions each pattern-match on a specific
 
 ## PA-65. Loader LRU Eviction Verified at limit=1 and limit=2
 
-The loader's `ensure_loaded` function implements LRU eviction when `list.length(order) > max_size`. Testing LRU correctness requires: (1) `max_size=1` → second load evicts first, (2) `max_size=2` → third load evicts oldest (first), (3) verify via `is_loaded` which definitions survive. The `pending_purge` set tracks definitions where `soft_purge_binary` failed (process still running), and `retry_pending_purges` retries on each subsequent `ensure_loaded` call.
-
-**Applied in:** Levels 1754-1755, `dogfood_v17.gleam`
+**Retired 2026-12-06 (bk-0eb6).** The LRU eviction policy described here was
+removed. Every production Loader is built per operation and discarded, so
+eviction could never fire across operations, and `code:soft_purge/1` does
+not free module-name atoms. The loader is now only a walk-local
+compile/load memo (`module_names` + `failed`); `is_loaded` reports
+membership of that walk, not the VM module table. The surviving pattern
+from this family is LoaderLoaded: load defs within one walk and assert
+`is_loaded` per member. The original "Applied in" pointer named levels
+1754-1755 in `dogfood_v17.gleam`, which no longer exist.
 
 ## PA-66. Codebase HashMismatch Detection Prevents Wrong-Key Storage
 

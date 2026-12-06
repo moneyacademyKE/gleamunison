@@ -6,7 +6,6 @@ import gleamunison/codebase.{hash_of_definition}
 import gleamunison/elab_types.{SInt, SLambda, SLet, SList, SVar}
 import gleamunison/identity.{Ref, hash_bytes}
 import gleamunison/lexer
-import gleamunison/loader
 import gleamunison/parser
 import gleamunison/storage
 import gleamunison/util.{range}
@@ -54,24 +53,6 @@ pub fn partitioned_dets_storage_test() {
 
   let assert Ok(Nil) = adapter.close()
   let assert Ok(Nil) = test_ffi.partitioned_dets_delete(path)
-}
-
-pub fn lru_purging_test() {
-  let ld = loader.new_loader_with_limit(2)
-  let ref1 = Ref(hash_bytes(<<"ref1">>))
-  let ref2 = Ref(hash_bytes(<<"ref2">>))
-  let ref3 = Ref(hash_bytes(<<"ref3">>))
-  let def1 = ast.TermDef(term: ast.Int(1), typ: ast.Builtin(ast.IntType))
-  let def2 = ast.TermDef(term: ast.Int(2), typ: ast.Builtin(ast.IntType))
-  let def3 = ast.TermDef(term: ast.Int(3), typ: ast.Builtin(ast.IntType))
-
-  let assert Ok(ld) = loader.ensure_loaded(ld, ref1, def1)
-  let assert Ok(ld) = loader.ensure_loaded(ld, ref2, def2)
-  let assert True = loader.is_loaded(ld, ref1) && loader.is_loaded(ld, ref2)
-
-  let assert Ok(ld) = loader.ensure_loaded(ld, ref3, def3)
-  let assert False = loader.is_loaded(ld, ref1)
-  let assert True = loader.is_loaded(ld, ref2) && loader.is_loaded(ld, ref3)
 }
 
 @external(erlang, "gleamunison_ffi", "corrupt_handler_stack")
@@ -148,13 +129,6 @@ pub fn dets_fd_pool_test() {
 
   let assert Ok(Nil) = adapter.close()
   let assert Ok(Nil) = test_ffi.partitioned_dets_delete(path)
-}
-
-@external(erlang, "gleamunison_ffi", "test_soft_purge_scenario")
-fn test_soft_purge_scenario() -> Result(#(Bool, Bool), String)
-
-pub fn soft_purge_test() {
-  let assert Ok(#(False, True)) = test_soft_purge_scenario()
 }
 
 import gleamunison/repl_eval

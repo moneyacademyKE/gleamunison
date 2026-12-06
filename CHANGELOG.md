@@ -2,6 +2,16 @@
 
 ---
 
+## Unreleased
+
+### Removed
+
+- The loader's LRU/soft-purge capacity guard and its FFI (bk-0eb6). Every
+  production Loader is built per operation and discarded, so the eviction
+  policy could never fire, and `code:soft_purge` does not free module-name
+  atoms. The walk-local compile/load memo stays; the 237 LoaderLimit
+  dogfood levels and their parser arm went with it.
+
 ## What's New in v3.28.0 (2026-11-12)
 
 The honesty release: two failures stopped pretending to be answers,

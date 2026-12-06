@@ -319,6 +319,11 @@ Prior to v9 dogfooding, only 5 of 15 AST variants had dedicated compilation test
 
 When `new_loader_with_limit(1)`, loading def1 then def2 must evict def1 (the only one that fits). The `ensure_loaded` path correctly handles the edge case where `list.length(next_order) > max_size` with `max_size = 1`: the first def lands in `evict`, `soft_purge_binary` runs, and only def2 remains in `order`. This edge case was never tested before — LRU tests only used limits ≥ 3.
 
+> 2026-12-06 (bk-0eb6): the mechanism described here was removed. Every
+> production Loader is built per operation and discarded, so eviction never
+> fired across operations; the loader is now a walk-local memo only. Kept
+> as a historical record.
+
 ## 66. `handle_define` returns a Result, not a (cache, defs) triple
 
 `repl_eval.handle_define` returns `Result(#(TypeCache, List(#(String, SurfaceDef))), String)`. Attempting to destructure as `Ok(#(cache, defs))` requires importing `repl_eval`'s exact return type signature. The function does real elaboration, inference, and compilation — it's not a simple cache update. This makes the REPL define+eval roundtrip a genuine integration test covering 5+ modules.
@@ -417,6 +422,10 @@ The `get_int` function pattern matches on `IntVal(n)` and returns `Error(Nil)` f
 ## 89. Loader `max_size=1` reliably evicts the single loadable module
 
 When the loader's `max_size` is set to 1 via `new_loader_with_limit(1)`, loading a second definition triggers eviction of the first. The first module is purged via `soft_purge_binary`, and its reference is removed from `module_names`. Level 1754 verifies this: after loading two definitions, only the second is `is_loaded`. With `max_size=2` and 3 loads (level 1755), the oldest module is evicted.
+
+> 2026-12-06 (bk-0eb6): the mechanism described here was removed (see the
+> note on entry 65). The loader is now a walk-local memo only. Kept as a
+> historical record.
 
 ## 90. `ensure_loaded` supports `TypeDef` and `AbilityDecl` alongside `TermDef`
 

@@ -1,6 +1,4 @@
 import gleam/dict.{type Dict}
-import gleam/list
-import gleam/set.{type Set}
 import gleamunison/ast
 import gleamunison/compile.{compile_definition, module_name_for}
 import gleamunison/identity.{type DefinitionRef}
@@ -9,9 +7,6 @@ import gleamy/bimap
 
 @external(erlang, "gleamunison_ffi", "module_available")
 fn module_available_ffi(mod_name: String) -> Bool
-
-@external(erlang, "gleamunison_ffi", "soft_purge_binary")
-fn soft_purge_binary(mod_name: String) -> Result(Bool, String)
 
 pub type LoaderError {
   CompileFailed(DefinitionRef, message: String)
@@ -25,34 +20,21 @@ pub fn describe(error: LoaderError) -> String {
   }
 }
 
+/// A walk-local compile/load memo. A Loader exists for one operation: one
+/// closure walk builds it, uses it, and drops it. `module_names` caches which
+/// refs were already compiled and loaded in this walk, `failed` caches which
+/// refs already failed. Nothing survives the operation, so no eviction policy
+/// is possible here — and soft-purging would not free module-name atoms
+/// anyway. The former LRU/soft-purge policy was removed (bk-0eb6, ADR 0021).
 pub opaque type Loader {
   Loader(
     module_names: bimap.Bimap(DefinitionRef, String),
     failed: Dict(DefinitionRef, LoaderError),
-    order: List(DefinitionRef),
-    max_size: Int,
-    pending_purge: Set(DefinitionRef),
   )
 }
 
 pub fn new_loader() -> Loader {
-  Loader(
-    module_names: bimap.new(),
-    failed: dict.new(),
-    order: [],
-    max_size: 1000,
-    pending_purge: set.new(),
-  )
-}
-
-pub fn new_loader_with_limit(limit: Int) -> Loader {
-  Loader(
-    module_names: bimap.new(),
-    failed: dict.new(),
-    order: [],
-    max_size: limit,
-    pending_purge: set.new(),
-  )
+  Loader(module_names: bimap.new(), failed: dict.new())
 }
 
 pub fn is_loaded(ld: Loader, ref: DefinitionRef) -> Bool {
@@ -76,23 +58,6 @@ pub fn exports(ref: DefinitionRef) -> Result(List(#(String, Int)), String) {
   module_exports_ffi(module_name_for(ref))
 }
 
-fn retry_pending_purges(ld: Loader) -> Loader {
-  let #(still_pending, successful_purges) =
-    set.fold(ld.pending_purge, #(set.new(), set.new()), fn(acc, ref) {
-      let #(pending, success) = acc
-      let mod_name = module_name_for(ref)
-      case soft_purge_binary(mod_name) {
-        Ok(True) -> #(pending, set.insert(success, ref))
-        _ -> #(set.insert(pending, ref), success)
-      }
-    })
-  let next_module_names =
-    set.fold(successful_purges, ld.module_names, fn(bm, ref) {
-      bimap.delete_by_key(bm, ref)
-    })
-  Loader(..ld, module_names: next_module_names, pending_purge: still_pending)
-}
-
 fn compile_and_load(
   ref: DefinitionRef,
   def: ast.Definition,
@@ -108,85 +73,40 @@ pub fn ensure_loaded(
   ref: DefinitionRef,
   def: ast.Definition,
 ) -> Result(Loader, #(Loader, LoaderError)) {
-  let ld = retry_pending_purges(ld)
   case bimap.has_key(ld.module_names, ref) {
-    True -> {
-      let next_order = [ref, ..list.filter(ld.order, fn(r) { r != ref })]
-      Ok(Loader(..ld, order: next_order))
-    }
-    False -> {
+    True -> Ok(ld)
+    False ->
       case dict.get(ld.failed, ref) {
         Ok(e) -> Error(#(ld, e))
-        Error(_) -> {
+        Error(_) ->
           case compile_and_load(ref, def) {
             Ok(beam) -> {
               let mod_name = module_name_for(ref)
               case load_binary(mod_name, beam) {
-                Ok(_) -> {
-                  let next_order = [ref, ..ld.order]
-                  case list.length(next_order) > ld.max_size {
-                    True -> {
-                      let #(keep, evict) = list.split(next_order, ld.max_size)
-                      let #(next_module_names, next_pending) =
-                        list.fold(
-                          evict,
-                          #(
-                            bimap.insert(ld.module_names, ref, mod_name),
-                            ld.pending_purge,
-                          ),
-                          fn(acc, evicted_ref) {
-                            let #(bm, pending_set) = acc
-                            let evicted_mod = module_name_for(evicted_ref)
-                            case soft_purge_binary(evicted_mod) {
-                              Ok(True) -> #(
-                                bimap.delete_by_key(bm, evicted_ref),
-                                pending_set,
-                              )
-                              _ -> #(bm, set.insert(pending_set, evicted_ref))
-                            }
-                          },
-                        )
-                      Ok(
-                        Loader(
-                          ..ld,
-                          module_names: next_module_names,
-                          order: keep,
-                          pending_purge: next_pending,
-                        ),
-                      )
-                    }
-                    False -> {
-                      Ok(
-                        Loader(
-                          ..ld,
-                          module_names: bimap.insert(
-                            ld.module_names,
-                            ref,
-                            mod_name,
-                          ),
-                          order: next_order,
-                        ),
-                      )
-                    }
-                  }
-                }
+                Ok(_) ->
+                  Ok(
+                    Loader(
+                      ..ld,
+                      module_names: bimap.insert(ld.module_names, ref, mod_name),
+                    ),
+                  )
                 Error(msg) -> {
                   let err = LoadFailed(ref, msg)
-                  let next_ld =
-                    Loader(..ld, failed: dict.insert(ld.failed, ref, err))
-                  Error(#(next_ld, err))
+                  Error(#(
+                    Loader(..ld, failed: dict.insert(ld.failed, ref, err)),
+                    err,
+                  ))
                 }
               }
             }
             Error(msg) -> {
               let err = CompileFailed(ref, msg)
-              let next_ld =
-                Loader(..ld, failed: dict.insert(ld.failed, ref, err))
-              Error(#(next_ld, err))
+              Error(#(
+                Loader(..ld, failed: dict.insert(ld.failed, ref, err)),
+                err,
+              ))
             }
           }
-        }
       }
-    }
   }
 }
