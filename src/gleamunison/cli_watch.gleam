@@ -6,6 +6,7 @@
 //// so the decision is unit-testable with real files.
 
 import gleam/io
+import gleam/result
 import gleamunison/time_ffi.{sleep}
 import gleamunison/verify
 import simplifile
@@ -14,15 +15,27 @@ pub type Poll {
   Changed(mtime: Int)
   Unchanged
   Missing
+  /// The path exists as far as the code can tell, but could not be read:
+  /// a permission change, an I/O error, a path through a non-directory.
+  /// This is not evidence of deletion, so the loop must not claim one.
+  Unreadable(reason: String)
+}
+
+/// One read of the file's mtime. `poll` and `mtime_or_zero` both ask this,
+/// so the module reads the file's info in exactly one place.
+fn file_mtime(path: String) -> Result(Int, simplifile.FileError) {
+  simplifile.file_info(path)
+  |> result.map(fn(info) { info.mtime_seconds })
 }
 
 /// One watch decision: has the file changed since `last_mtime`?
 pub fn poll(path: String, last_mtime: Int) -> Poll {
-  case simplifile.file_info(path) {
-    Error(_) -> Missing
-    Ok(info) ->
-      case info.mtime_seconds > last_mtime {
-        True -> Changed(info.mtime_seconds)
+  case file_mtime(path) {
+    Error(simplifile.Enoent) -> Missing
+    Error(error) -> Unreadable(simplifile.describe_error(error))
+    Ok(mtime) ->
+      case mtime > last_mtime {
+        True -> Changed(mtime)
         False -> Unchanged
       }
   }
@@ -47,6 +60,12 @@ fn loop(path: String, last_mtime: Int) -> Nil {
       io.println("watch: " <> path <> " was deleted — still watching")
       loop(path, last_mtime)
     }
+    Unreadable(reason) -> {
+      io.println(
+        "watch: " <> path <> " is unreadable: " <> reason <> " — still watching",
+      )
+      loop(path, last_mtime)
+    }
   }
 }
 
@@ -58,8 +77,8 @@ fn run_and_report(path: String) -> Nil {
 }
 
 fn mtime_or_zero(path: String) -> Int {
-  case simplifile.file_info(path) {
-    Ok(info) -> info.mtime_seconds
+  case file_mtime(path) {
+    Ok(mtime) -> mtime
     Error(_) -> 0
   }
 }

@@ -1,4 +1,6 @@
-import gleamunison/cli_watch.{Changed, Missing, Unchanged}
+import gleam/string
+import gleamunison/cli_watch.{Changed, Missing, Unchanged, Unreadable}
+import gleeunit/should
 import simplifile
 
 pub fn poll_detects_change_test() {
@@ -14,4 +16,15 @@ pub fn poll_detects_change_test() {
 
 pub fn poll_missing_file_test() {
   let assert Missing = cli_watch.poll("/tmp/watch_poll_nonexistent_xyz", 0)
+}
+
+/// A failure that is not "not found" is not a deletion. A path *under* a
+/// regular file fails with ENOTDIR, which the watcher must report as
+/// unreadable rather than claiming the file was deleted.
+pub fn poll_unreadable_path_is_not_a_deletion_test() {
+  let regular = "/tmp/watch_poll_regular_file"
+  let assert Ok(Nil) = simplifile.write(regular, "not a directory\n")
+  let assert Unreadable(reason) = cli_watch.poll(regular <> "/child.lisp", 0)
+  string.contains(reason, "Not a directory") |> should.be_true
+  simplifile.delete(regular)
 }
