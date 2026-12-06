@@ -129,18 +129,74 @@ Run from `/Users/moe/gleamunison` on `02571a3`, after the commit:
 
 CI on the pushed commit: **8/8 jobs success**.
 
+## 5. The stale-artifact class now has a guard that fails on the mistake
+
+Untracking the binary fixes today. It does not stop anyone re-adding it, and
+that is exactly how it got there: a commit in August added a build product and
+nobody noticed it freeze. So `scripts/test_ci_contract.clj` now asserts the
+artifact is not tracked, with a control assertion beside it:
+
+```clojure
+(check "build-artifact-is-not-tracked"
+       (not (git-tracked? "gleamunison_escript")))
+(check "tracked-control-detects-a-tracked-file"
+       (git-tracked? "build_escript.sh"))
+```
+
+The control matters. Without it, a `git-tracked?` that always returned `false`
+— a typo in the git invocation, a wrong `:dir` — would make the first
+assertion pass for entirely the wrong reason. The control fails loudly if the
+detector stops detecting.
+
+Proven on the mistake, not just on the happy path:
+
+```
+$ git add -f gleamunison_escript      # reintroduce the bug
+FAIL build-artifact-is-not-tracked
+ci-contract: 1 failures
+$ git restore --staged gleamunison_escript
+PASS build-artifact-is-not-tracked
+PASS tracked-control-detects-a-tracked-file
+ci-contract: 0 failures
+```
+
+`git-tracked?` also throws if `git ls-files` exits non-zero rather than
+returning a reassuring `nil`, because a check that cannot run must not look
+like a check that passed.
+
+## 6. One flake, recorded rather than papered over
+
+The docs commit `f99f7a4` is a Markdown file and nothing else — `git diff --stat`
+between the two commits shows one added file. Its first CI run still failed
+`test (macos-latest, 28)` at `Run gleam test`. A rerun of the same commit on the
+same tree came back **8/8 green, 874 passed, no failures**.
+
+That is a flake, not a regression, and it is worth naming because the suite
+binds fixed TCP ports (`18_100`–`18_107` across `mcp_http_test.gleam` and
+`app_route_http_test.gleam`) and shares Db state between tests. A green rerun
+proves the code is fine; it does not prove the test is. No fix was attempted,
+because guessing at a flake you cannot reproduce is how you break a suite that
+was working.
+
 ## Residual risk
 
 1. **`verify_real_levels.clj` is a guard, not a fix.** It makes the drift
    loud; it does not remove the hand-maintained list. The structural fix —
    deriving `real-levels` from the binary at runtime instead of hard-coding it
    — is still the better design and still unbuilt.
-2. **The stale-artifact class is not guarded.** Nothing prevents a future
-   commit from re-adding a build product to git. A one-line check in
-   `test_ci_contract.clj` asserting the escript is untracked would close it.
+2. **The stale-artifact class is now guarded, but only for this one file.**
+   `test_ci_contract.clj` asserts `gleamunison_escript` is untracked. Nothing
+   generalises it to "no build products in the index" — a future `dist/` or
+   `*.beam` slip-through would not be caught. Worth a glob check eventually.
 3. **The README number will rot again.** No test asserts the documented test
    count matches reality; 852 was wrong for an unknown number of releases.
 4. **`playbook_policy.clj` fingerprints can go stale.** Exclusions are pinned
    to source fingerprints, so a rewrite expires them — good — but nothing
    fails when an exclusion is never revisited. Level 50's 34 unexecutable
    cases are parked, not solved.
+5. **One macOS test flake is live and uncharacterised.** `test (macos-latest,
+   28)` failed once on an unchanged tree and passed on rerun. The HTTP tests
+   bind fixed ports `18_100`–`18_107`, so parallel or leftover processes can
+   collide. Until the specific test is named, treat a red macOS job as
+   "rerun first, investigate second" — which is exactly the wrong habit to
+   build into a gate, so this wants a real fix eventually.
