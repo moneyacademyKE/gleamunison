@@ -6,7 +6,8 @@
     partitioned_dets_new/1, partitioned_dets_insert/3, partitioned_dets_lookup/2, partitioned_dets_delete/2,
     partitioned_dets_list_refs/1, partitioned_dets_close/1, partitioned_dets_delete_file/1,
     mnesia_new/1, mnesia_insert/3, mnesia_lookup/2, mnesia_delete/2, mnesia_list_refs/1, mnesia_close/1,
-    test_make_ref/1, get_open_dets_count/1, active/0, list_active_refs/0
+    test_make_ref/1, get_open_dets_count/1, active/0, list_active_refs/0,
+    backend_lookup/3, backend_insert/4, health/1
 ]).
 
 new() ->
@@ -65,6 +66,49 @@ list_active_refs() ->
         {mnesia, Tab} -> mnesia_list_refs(Tab);
         Other -> err({unknown_active_storage, Other})
     end.
+
+%% The backend dispatch owners. The {Type, Tab} tuple is this module's
+%% state; a caller that has it from active/0 asks here instead of knowing
+%% which per-backend function to name, so adding or retiring a backend is
+%% a one-module edit.
+backend_lookup(Type, Tab, Ref) ->
+    case Type of
+        ets -> lookup(Tab, Ref);
+        dets -> dets_lookup(Tab, Ref);
+        partitioned_dets -> partitioned_dets_lookup(Tab, Ref);
+        mnesia -> mnesia_lookup(Tab, Ref);
+        Other -> err({unknown_active_storage, Other})
+    end.
+
+backend_insert(Type, Tab, Ref, Bytes) ->
+    case Type of
+        ets -> insert(Tab, Ref, Bytes);
+        dets -> dets_insert(Tab, Ref, Bytes);
+        partitioned_dets -> partitioned_dets_insert(Tab, Ref, Bytes);
+        mnesia -> mnesia_insert(Tab, Ref, Bytes);
+        Other -> err({unknown_active_storage, Other})
+    end.
+
+%% Is the open backend actually serving? Same probes readiness has always
+%% made, owned by the module that owns the backend state. The returned
+%% binary is the readiness sentence; the boolean is the verdict.
+health({ets, Tab}) ->
+    _ = ets:lookup(Tab, <<0:256>>), {true, <<"ets_open">>};
+health({dets, Tab}) ->
+    case dets_lookup(Tab, <<0:256>>) of
+        {ok, _} -> {true, <<"dets_open">>};
+        _ -> {false, <<"storage_unavailable">>}
+    end;
+health({partitioned_dets, Dir}) ->
+    %% Directory availability is not a claim of full shard integrity.
+    {filelib:is_dir(Dir), <<"partition_directory">>};
+health({mnesia, Tab}) ->
+    case mnesia:system_info(is_running) of
+        yes -> {lists:member(Tab, mnesia:system_info(local_tables)), <<"mnesia_table">>};
+        _ -> {false, <<"mnesia_unavailable">>}
+    end;
+health(_) ->
+    {false, <<"storage_unavailable">>}.
 
 dets_new(Path) ->
     N = stable_name(<<"gleamunison_dets_", Path/binary>>),
