@@ -152,42 +152,25 @@ fn is_local(adapter: StorageAdapter, hex: String) -> Bool {
 /// once even under cyclic or repeated dep edges. Returns every admitted
 /// definition name (deps first). Refuses (Error naming the unevidenced
 /// defs) when a gated manifest lacks passing Test attestation.
+///
+/// The policy provider is called after the root manifest is fetched.
+/// A missing manifest is therefore named before a missing signing key.
 pub fn install_from_store(
   adapter: StorageAdapter,
   manifest_hex: String,
   branch: String,
+  policy: fn() -> Result(trust.TrustPolicy, String),
 ) -> Result(List(String), String) {
+  use root_ref <- result.try(manifest.ref_from_hex(manifest_hex))
+  use root <- result.try(manifest.fetch(adapter, root_ref))
+  use policy <- result.try(policy())
   install_from_store_with_policy(
     adapter,
     manifest_hex,
     branch,
-    trust.FixturesOnly,
-    option.None,
+    policy,
+    Some(root),
   )
-}
-
-pub fn install_from_store_production(
-  adapter: StorageAdapter,
-  manifest_hex: String,
-  branch: String,
-) -> Result(List(String), String) {
-  // Existence before policy. `trust.production_policy` refuses when no signing
-  // key is configured, so asking it first told a caller with an empty store to
-  // configure a key — a resolution failure reported as a policy refusal, and
-  // the wrong exit code for anything scripting the install.
-  use root_ref <- result.try(manifest.ref_from_hex(manifest_hex))
-  use root <- result.try(manifest.fetch(adapter, root_ref))
-  case trust.production_policy() {
-    Error(reason) -> Error(reason)
-    Ok(policy) ->
-      install_from_store_with_policy(
-        adapter,
-        manifest_hex,
-        branch,
-        policy,
-        option.Some(root),
-      )
-  }
 }
 
 fn install_from_store_with_policy(
@@ -285,21 +268,9 @@ pub fn publish_to_store(
   defs: List(#(String, String, Bool)),
   name: String,
   version: String,
+  policy: trust.TrustPolicy,
 ) -> Result(String, List(String)) {
-  publish_to_store_with_policy(adapter, defs, name, version, trust.FixturesOnly)
-}
-
-pub fn publish_to_store_production(
-  adapter: StorageAdapter,
-  defs: List(#(String, String, Bool)),
-  name: String,
-  version: String,
-) -> Result(String, List(String)) {
-  case trust.production_policy() {
-    Error(reason) -> Error([reason])
-    Ok(policy) ->
-      publish_to_store_with_policy(adapter, defs, name, version, policy)
-  }
+  publish_to_store_with_policy(adapter, defs, name, version, policy)
 }
 
 fn publish_to_store_with_policy(

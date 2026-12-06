@@ -21,6 +21,7 @@ import gleamunison/publication
 import gleamunison/storage
 import gleamunison/sync
 import gleamunison/sync_types.{PeerId}
+import gleamunison/trust
 import gleamunison/verify
 
 pub fn command(args: List(String)) -> Result(Nil, #(Int, String)) {
@@ -64,7 +65,11 @@ fn publish_outcome(args: List(String)) -> Result(Nil, String) {
           }
         })
       use pairs <- result.try(publication.hash_defs(term_names, defs, cache))
-      pkg.publish_to_store_production(adapter, pairs, name, version)
+      case trust.production_policy() {
+        Error(reason) -> Error([reason])
+        Ok(policy) ->
+          pkg.publish_to_store(adapter, pairs, name, version, policy)
+      }
       |> result.map(fn(hex) {
         "pkg: published " <> name <> " " <> version <> " as\n" <> hex
       })
@@ -144,7 +149,7 @@ fn install(args: List(String)) -> Result(Nil, #(Int, String)) {
           #(cli_result.unresolvable, "pkg: " <> reason)
         }),
       )
-      pkg.install_from_store_production(adapter, hash_hex, branch)
+      pkg.install_from_store(adapter, hash_hex, branch, trust.production_policy)
       |> result.map(fn(installed) {
         "pkg: installed "
         <> string.join(installed, ", ")

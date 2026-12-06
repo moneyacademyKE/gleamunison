@@ -8,8 +8,13 @@ import gleamunison/manifest
 import gleamunison/namespace
 import gleamunison/pkg
 import gleamunison/storage
+import gleamunison/trust
 import gleeunit/should
 import manifest_support
+
+fn fixtures() -> Result(trust.TrustPolicy, String) {
+  Ok(trust.FixturesOnly)
+}
 
 fn ref_from_hex(hex: String) {
   let assert Ok(ref) = manifest.ref_from_hex(hex)
@@ -31,7 +36,7 @@ fn seeded_store() -> #(storage.StorageAdapter, manifest.Manifest, String) {
 /// refusal names the unevidenced definitions.
 pub fn install_refuses_unevidenced_defs_test() {
   let #(adapter, _m, hex) = seeded_store()
-  let assert Error(msg) = pkg.install_from_store(adapter, hex, "main")
+  let assert Error(msg) = pkg.install_from_store(adapter, hex, "main", fixtures)
   string.contains(msg, "get-json") |> should.be_true
   string.contains(msg, "post-json") |> should.be_true
 }
@@ -57,7 +62,8 @@ pub fn install_admits_evidenced_package_test() {
       "{}",
       1,
     )
-  let assert Ok(installed) = pkg.install_from_store(adapter, hex, "main")
+  let assert Ok(installed) =
+    pkg.install_from_store(adapter, hex, "main", fixtures)
   list.contains(installed, "get-json") |> should.be_true
   list.contains(installed, "post-json") |> should.be_true
 
@@ -78,7 +84,8 @@ pub fn install_effectful_def_uses_io_evidence_test() {
   let hex = ref_hex(ref)
   let assert Ok(_) =
     evidence.attach(adapter, content, evidence.Io, "approved", "manual", 1)
-  let assert Ok(installed) = pkg.install_from_store(adapter, hex, "main")
+  let assert Ok(installed) =
+    pkg.install_from_store(adapter, hex, "main", fixtures)
   installed |> should.equal(["write-log"])
 }
 
@@ -93,7 +100,7 @@ pub fn install_pure_def_refuses_io_only_evidence_test() {
   let assert Ok(_) =
     evidence.attach(adapter, content, evidence.Io, "approved", "manual", 1)
   let assert Error(message) =
-    pkg.install_from_store(adapter, ref_hex(ref), "main")
+    pkg.install_from_store(adapter, ref_hex(ref), "main", fixtures)
   string.contains(message, "read") |> should.be_true
 }
 
@@ -105,7 +112,8 @@ pub fn install_without_evidence_requirement_test() {
     |> manifest_support.without_evidence_requirement
   let assert Ok(ref) = manifest.store(adapter, m)
   let hex = ref_hex(ref)
-  let assert Ok(installed) = pkg.install_from_store(adapter, hex, "main")
+  let assert Ok(installed) =
+    pkg.install_from_store(adapter, hex, "main", fixtures)
   installed |> should.equal(["helper"])
 }
 
@@ -113,7 +121,12 @@ pub fn install_without_evidence_requirement_test() {
 pub fn install_unknown_manifest_errors_test() {
   let adapter = storage.inmemory()
   let assert Error(msg) =
-    pkg.install_from_store(adapter, string.pad_end("deadbeef", 64, "0"), "main")
+    pkg.install_from_store(
+      adapter,
+      string.pad_end("deadbeef", 64, "0"),
+      "main",
+      fixtures,
+    )
   string.contains(msg, "manifest") |> should.be_true
   case namespace.load_current(adapter, "main") {
     Error(_) -> Nil
@@ -139,7 +152,7 @@ pub fn install_refuses_dangling_namespace_test() {
   let assert Ok(package_ref) = manifest.store(adapter, package)
 
   let assert Error(message) =
-    pkg.install_from_store(adapter, ref_hex(package_ref), "main")
+    pkg.install_from_store(adapter, ref_hex(package_ref), "main", fixtures)
   message |> should.equal("namespace not found")
   namespace.branch_head(adapter, "main") |> should.equal(Ok(original_head))
 
@@ -156,7 +169,13 @@ pub fn publish_refuses_unevidenced_test() {
   let adapter = storage.inmemory()
   let pairs = [#("get-json", string.pad_end("aaa111", 64, "0"), False)]
   let assert Error(missing) =
-    pkg.publish_to_store(adapter, pairs, "http-utils", "1.0.0")
+    pkg.publish_to_store(
+      adapter,
+      pairs,
+      "http-utils",
+      "1.0.0",
+      trust.FixturesOnly,
+    )
   list.contains(missing, "get-json") |> should.be_true
 }
 
@@ -187,7 +206,13 @@ pub fn publish_stores_fetchable_manifest_test() {
       1,
     )
   let assert Ok(hex) =
-    pkg.publish_to_store(adapter, pairs, "http-utils", "1.0.0")
+    pkg.publish_to_store(
+      adapter,
+      pairs,
+      "http-utils",
+      "1.0.0",
+      trust.FixturesOnly,
+    )
   let assert Ok(m) = manifest.fetch(adapter, ref_from_hex(hex))
   m.name |> should.equal("http-utils")
   m.version |> should.equal("1.0.0")
@@ -204,7 +229,8 @@ pub fn publish_preserves_effect_flag_test() {
   let pairs = [#("write", content, True)]
   let assert Ok(_) =
     evidence.attach(adapter, content, evidence.Io, "approved", "manual", 1)
-  let assert Ok(hex) = pkg.publish_to_store(adapter, pairs, "io-lib", "1.0.0")
+  let assert Ok(hex) =
+    pkg.publish_to_store(adapter, pairs, "io-lib", "1.0.0", trust.FixturesOnly)
   let assert Ok(m) = manifest.fetch(adapter, ref_from_hex(hex))
   let assert [def] = m.defs
   manifest.def_effectful(def) |> should.equal(True)
@@ -231,7 +257,8 @@ pub fn install_recurses_into_deps_test() {
   let assert Ok(root_ref) = manifest.store(adapter, root)
   let root_hex = ref_hex(root_ref)
 
-  let assert Ok(installed) = pkg.install_from_store(adapter, root_hex, "main")
+  let assert Ok(installed) =
+    pkg.install_from_store(adapter, root_hex, "main", fixtures)
   list.contains(installed, "base-helper") |> should.be_true
   list.contains(installed, "app-main") |> should.be_true
 
@@ -261,7 +288,8 @@ pub fn install_breaks_dep_cycles_test() {
   let assert Ok(cyc_ref) = manifest.store(adapter, cyclic)
   let cyc_hex = ref_hex(cyc_ref)
 
-  let assert Ok(installed) = pkg.install_from_store(adapter, cyc_hex, "main")
+  let assert Ok(installed) =
+    pkg.install_from_store(adapter, cyc_hex, "main", fixtures)
   // self_hex appears twice in deps but installs once: loop-fn listed once.
   list.count(installed, fn(n) { n == "loop-fn" }) |> should.equal(1)
   list.contains(installed, "cycle-fn") |> should.be_true

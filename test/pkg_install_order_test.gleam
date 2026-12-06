@@ -11,6 +11,7 @@ import gleamunison/identity
 import gleamunison/manifest
 import gleamunison/pkg
 import gleamunison/storage
+import gleamunison/trust
 import gleeunit/should
 import test_ffi.{pd_counter_get, pd_counter_inc}
 
@@ -22,7 +23,9 @@ const absent_hex =
 pub fn absent_manifest_is_named_before_policy_test() {
   envoy.unset("GLEAMUNISON_EVIDENCE_SIGNING_KEY")
   let adapter = storage.inmemory()
-  case pkg.install_from_store_production(adapter, absent_hex, "main") {
+  case
+    pkg.install_from_store(adapter, absent_hex, "main", trust.production_policy)
+  {
     Ok(_) -> panic as "installed a manifest from an empty store"
     Error(message) -> {
       string.contains(message, "manifest not found")
@@ -37,7 +40,8 @@ pub fn absent_manifest_is_named_before_policy_test() {
 pub fn absent_manifest_is_named_with_a_key_test() {
   envoy.set("GLEAMUNISON_EVIDENCE_SIGNING_KEY", "k")
   let adapter = storage.inmemory()
-  let result = pkg.install_from_store_production(adapter, absent_hex, "main")
+  let result =
+    pkg.install_from_store(adapter, absent_hex, "main", trust.production_policy)
   envoy.unset("GLEAMUNISON_EVIDENCE_SIGNING_KEY")
   case result {
     Ok(_) -> panic as "installed a manifest from an empty store"
@@ -52,7 +56,14 @@ pub fn absent_manifest_is_named_with_a_key_test() {
 pub fn malformed_hash_is_refused_before_lookup_test() {
   envoy.unset("GLEAMUNISON_EVIDENCE_SIGNING_KEY")
   let adapter = storage.inmemory()
-  case pkg.install_from_store_production(adapter, "not-a-hash", "main") {
+  case
+    pkg.install_from_store(
+      adapter,
+      "not-a-hash",
+      "main",
+      trust.production_policy,
+    )
+  {
     Ok(_) -> panic as "accepted a malformed manifest hash"
     Error(message) ->
       string.contains(message, "invalid reference")
@@ -81,7 +92,8 @@ pub fn production_install_fetches_the_root_manifest_once_test() {
         False -> adapter.lookup(asked)
       }
     })
-  let result = pkg.install_from_store_production(counting, hex, "main")
+  let result =
+    pkg.install_from_store(counting, hex, "main", trust.production_policy)
   envoy.unset("GLEAMUNISON_EVIDENCE_SIGNING_KEY")
   let assert Ok(_) = result
   pd_counter_get(key) - before |> should.equal(1)
