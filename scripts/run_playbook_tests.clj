@@ -5,7 +5,13 @@
             [clojure.java.io :as io]
             [clojure.string :as str]))
 
-(def real-levels #{21 22 23 24 25 31 32 33 34 38 41 47 48 49 50 51 52 53 54 55 70})
+;; Every level the shipped binary answers with "Level N: OK" — verified by
+;; running ./gleamunison_escript levelN for each candidate on 2026-12-16.
+;; Do not hand-add numbers here: levels 49/50/52/53 were deleted from the
+;; runtime by 38fcf5b while this set still listed them, and the playbook gate
+;; went red on a binary the unit tests passed. Derive, then paste, or run
+;; scripts/verify_real_levels.clj to check the set against the binary.
+(def real-levels #{21 22 23 24 25 31 32 33 34 38 41 47 48 51 54 55 70})
 (def ignored-langs #{"bash" "sh" "erlang" "python" "http" "json" "xml" "html" "javascript" "js" "gleam"})
 
 (declare balanced?)
