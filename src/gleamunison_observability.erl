@@ -22,18 +22,16 @@ timestamp() ->
         erlang:system_time(millisecond), [{unit, millisecond}, {offset, "Z"}])).
 
 metrics_snapshot() ->
-    Entries = case try gleamunison_metrics:list_metrics() of
-        Result -> Result
-    catch
-        _:_ -> []
-    end of
-        L when is_list(L) -> L;
-        _ -> []
-    end,
-    Acc = lists:foldl(fun fold_metric/2, {#{}, #{}, #{}}, Entries),
-    {Counters, Gauges, Histograms} = Acc,
-    #{counters => Counters, gauges => Gauges,
-      histograms => maps:map(fun finalize_histogram/2, Histograms)}.
+    %% A failed read is unknown, not an empty registry: "could not read" and
+    %% "nothing happened" are different facts on an observation surface.
+    case try gleamunison_metrics:list_metrics() catch _:_ -> unknown end of
+        L when is_list(L) ->
+            Acc = lists:foldl(fun fold_metric/2, {#{}, #{}, #{}}, L),
+            {Counters, Gauges, Histograms} = Acc,
+            #{counters => Counters, gauges => Gauges,
+              histograms => maps:map(fun finalize_histogram/2, Histograms)};
+        _ -> unknown
+    end.
 
 fold_metric({{counter, Name}, Value}, {C, G, H}) ->
     {C#{Name => Value}, G, H};
@@ -89,13 +87,13 @@ saturation() ->
 http_worker_count() ->
     case gleamunison_http:listener() of
         {ok, {Pid, _Socket}} ->
-            case try gleamunison_http:worker_count(Pid) of
+            case try gleamunison_http:worker_count(Pid, 40) of
                 Count -> Count
             catch
-                _:_ -> 0
+                _:_ -> unknown
             end of
                 N when is_integer(N) -> N;
-                _ -> 0
+                _ -> unknown
             end;
         none -> 0
     end.
@@ -104,13 +102,13 @@ mcp_active_count() ->
     case whereis(gleamunison_mcp_session) of
         undefined -> 0;
         Pid ->
-            case try sys:get_state(Pid, 200) of
+            case try sys:get_state(Pid, 40) of
                 State -> State
             catch
-                _:_ -> []
+                _:_ -> unknown
             end of
                 #{active := N} when is_integer(N) -> N;
-                _ -> 0
+                _ -> unknown
             end
     end.
 

@@ -146,11 +146,19 @@ queues_check() ->
     Pairs = [{http_workers, http_worker_limit},
              {mcp_active, mcp_request_limit},
              {sse_clients, sse_client_limit}],
-    Saturated = [K || {K, L} <- Pairs,
-                      maps:get(K, Sat) >= maps:get(L, Sat)],
-    case Saturated of
-        [] -> {true, <<"within_limits">>};
-        _ -> {false, iolist_to_binary(io_lib:format("saturated:~p", [Saturated]))}
+    Unknown = [K || {K, _} <- Pairs, maps:get(K, Sat) =:= unknown],
+    case Unknown of
+        [_|_] ->
+            %% An unreadable counter is not a within-limits reading: say so
+            %% instead of reporting healthy saturation we could not observe.
+            {false, <<"saturation_unreadable">>};
+        [] ->
+            Saturated = [K || {K, L} <- Pairs,
+                              maps:get(K, Sat) >= maps:get(L, Sat)],
+            case Saturated of
+                [] -> {true, <<"within_limits">>};
+                _ -> {false, iolist_to_binary(io_lib:format("saturated:~p", [Saturated]))}
+            end
     end.
 
 codebase_check() ->

@@ -1,7 +1,7 @@
 -module(gleamunison_http).
 -behaviour(gen_server).
 -export([start_link/1, start_server/1, start_server_result/1, stop_server/0, init/1, handle_call/3,
-         handle_cast/2, handle_info/2, terminate/2, worker_count/1, ensure_storage/0,
+         handle_cast/2, handle_info/2, terminate/2, worker_count/2, ensure_storage/0,
          listener/0, forget_listener/0, max_workers/0]).
 
 -define(MAX_BODY_BYTES, 1048576).
@@ -162,8 +162,8 @@ listen(Port, BindIp) ->
         {error, Reason} -> {stop, Reason}
     end.
 
-worker_count(Pid) when is_pid(Pid) ->
-    case sys:get_state(Pid) of
+worker_count(Pid, Timeout) when is_pid(Pid) ->
+    case sys:get_state(Pid, Timeout) of
         #{workers := Workers} -> map_size(Workers)
     end.
 

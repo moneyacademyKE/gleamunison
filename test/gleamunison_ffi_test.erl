@@ -1,6 +1,6 @@
 -module(gleamunison_ffi_test).
 -export([test_storage_owner_survives/0, test_effects_runtime/0, test_ffi_io_coverage/0,
-         saturation_limits_probe/0]).
+         saturation_limits_probe/0, mcp_active_unknown_probe/0]).
 -export([start_echo_server/0, start_slow_server/0]).
 -export([start_http_server/1, stop_http_server/0, http_get/2, http_post/3, http_post_auth/4,
          http_post_auth_length/5, set_http_token/1,
@@ -634,6 +634,38 @@ saturation_limits_probe() ->
     #{http_worker_limit := W, mcp_request_limit := R, sse_client_limit := S,
       trace_entry_limit := T, log_entry_limit := L} = Sat,
     true.
+
+%% A process that is alive but does not answer sys:get_state must surface as
+%% unknown, not as 0, and readiness must refuse to call the saturation
+%% healthy. The registered name is saved and restored so a real session, if
+%% one is running, keeps its name.
+mcp_active_unknown_probe() ->
+    Old = whereis(gleamunison_mcp_session),
+    Pid = spawn(fun() -> receive stop -> ok end end),
+    try
+        case Old of
+            undefined -> ok;
+            _ -> unregister(gleamunison_mcp_session)
+        end,
+        true = register(gleamunison_mcp_session, Pid),
+        Sat = gleamunison_observability:saturation(),
+        CountUnknown = unknown =:= maps:get(mcp_active, Sat),
+        Report = gleamunison_readiness:report(),
+        Checks = maps:get(checks, Report),
+        Queues = [Q || Q = #{name := <<"queues">>} <- Checks],
+        Detail = case Queues of
+            [Q] -> maps:get(detail, Q);
+            _ -> unmatched
+        end,
+        CountUnknown andalso Detail =:= <<"saturation_unreadable">>
+    after
+        try unregister(gleamunison_mcp_session) catch _:_ -> ok end,
+        Pid ! stop,
+        case Old of
+            undefined -> ok;
+            OldPid when is_pid(OldPid) -> register(gleamunison_mcp_session, OldPid)
+        end
+    end.
 
 %% A metric name over 128 bytes is refused at the API edge and never lands
 %% in the registry.
