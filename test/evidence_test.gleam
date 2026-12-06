@@ -1,7 +1,9 @@
 import gleam/bit_array
+import gleam/option.{Some}
 import gleamunison/crypto
 import gleamunison/evidence.{SigningFailed, StoreFailed, describe_attach_error}
 import gleamunison/identity.{Ref}
+import gleamunison/namespace_codec
 import gleamunison/storage
 import gleamunison/trust
 import gleeunit/should
@@ -184,4 +186,65 @@ pub fn signing_failure_never_masquerades_as_unsigned_test() {
 pub fn describe_attach_error_renders_signing_failure_test() {
   describe_attach_error(SigningFailed("hmac backend unavailable"))
   |> should.equal("hmac backend unavailable")
+}
+
+const golden_secret = <<"fixture-secret">>
+
+/// The signed protocol's bytes, pinned end to end: the field order, the
+/// signature's position between verdict and payload, and the digest itself,
+/// which is computed here independently of the module. A field added to one
+/// renderer and not the other cannot pass this: the wire arity or the digest
+/// moves, and the signature would stop binding what the record claims.
+pub fn signed_wire_binds_every_field_in_order_test() {
+  let adapter = storage.inmemory()
+  let signer = evidence.signer("signer-9", golden_secret)
+  let assert Ok(record) =
+    evidence.sign(
+      signer,
+      "subject-0",
+      evidence.Io,
+      "verdict-1",
+      "payload-2",
+      42,
+    )
+  let assert Ok(#(record_ref, _hex)) =
+    evidence.attach_signed(
+      adapter,
+      signer: signer,
+      subject: "subject-0",
+      kind: evidence.Io,
+      verdict: "verdict-1",
+      payload: "payload-2",
+      ts: 42,
+    )
+  let input =
+    "evidence:1:"
+    <> namespace_codec.encode_text("subject-0")
+    <> ":io:42:"
+    <> namespace_codec.encode_text("signer-9")
+    <> ":"
+    <> namespace_codec.encode_text("verdict-1")
+    <> ":"
+    <> namespace_codec.encode_text("payload-2")
+  let assert Ok(digest) =
+    crypto.hmac_sha256(golden_secret, bit_array.from_string(input))
+  let expected_signature = crypto.to_hex(digest)
+  let expected =
+    "evidence:1:"
+    <> namespace_codec.encode_text("subject-0")
+    <> ":io:42:"
+    <> namespace_codec.encode_text("signer-9")
+    <> ":"
+    <> expected_signature
+    <> ":"
+    <> namespace_codec.encode_text("verdict-1")
+    <> ":"
+    <> namespace_codec.encode_text("payload-2")
+  record.signature |> should.equal(expected_signature)
+  let assert Ok(Some(bytes)) = adapter.lookup(record_ref)
+  let assert Ok(wire) = bit_array.to_string(bytes)
+  wire |> should.equal(expected)
+  let assert Ok(snapshot) = evidence.snapshot(adapter)
+  let assert [read_back] = evidence.from_snapshot(snapshot, "subject-0")
+  read_back |> should.equal(record)
 }

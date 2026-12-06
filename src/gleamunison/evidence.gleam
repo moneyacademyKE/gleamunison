@@ -103,10 +103,12 @@ fn tag_kind(s: String) -> Result(Kind, Nil) {
   }
 }
 
-/// Canonical serialization. All free text is base64, so parsing is
-/// unambiguous even when a note contains delimiters or newlines.
-fn serialize(e: Evidence) -> BitArray {
-  bit_array.from_string(string.join(
+/// The signed protocol's field order, written once. `serialize` inserts the
+/// signature between the two halves; `signature_input` joins the halves
+/// alone, which is exactly what the signature binds. A field added here is
+/// therefore rendered and bound together, never one without the other.
+fn fields(e: Evidence) -> #(List(String), List(String)) {
+  #(
     [
       "evidence",
       "1",
@@ -114,10 +116,17 @@ fn serialize(e: Evidence) -> BitArray {
       kind_tag(e.kind),
       int.to_string(e.ts),
       encode_text(e.signer),
-      e.signature,
-      encode_text(e.verdict),
-      encode_text(e.payload),
     ],
+    [encode_text(e.verdict), encode_text(e.payload)],
+  )
+}
+
+/// Canonical serialization. All free text is base64, so parsing is
+/// unambiguous even when a note contains delimiters or newlines.
+fn serialize(e: Evidence) -> BitArray {
+  let #(prefix, suffix) = fields(e)
+  bit_array.from_string(string.join(
+    list.append(list.append(prefix, [e.signature]), suffix),
     ":",
   ))
 }
@@ -161,20 +170,10 @@ fn signer_secret(signer: Signer) -> BitArray {
 }
 
 /// The signature binds every admitted field, including signer identity.
+/// Same order as `serialize`, minus the signature it is computing.
 fn signature_input(e: Evidence) -> BitArray {
-  bit_array.from_string(string.join(
-    [
-      "evidence",
-      "1",
-      encode_text(e.subject),
-      kind_tag(e.kind),
-      int.to_string(e.ts),
-      encode_text(e.signer),
-      encode_text(e.verdict),
-      encode_text(e.payload),
-    ],
-    ":",
-  ))
+  let #(prefix, suffix) = fields(e)
+  bit_array.from_string(string.join(list.append(prefix, suffix), ":"))
 }
 
 fn signature_for(
