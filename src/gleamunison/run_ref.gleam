@@ -179,7 +179,7 @@ fn execute(
 /// lambdas, so `fn a b -> ...` types as `Fn([Int], Fn([Int], Int))`: arity is
 /// the sum along the chain, not the top-level parameter count. Anything that
 /// is not a function is a value, which takes no arguments.
-pub fn arity_of(typ: ast.Type) -> Int {
+fn arity_of(typ: ast.Type) -> Int {
   case typ {
     ast.Fn(params:, result:, ..) -> list.length(params) + arity_of(result)
     _ -> 0

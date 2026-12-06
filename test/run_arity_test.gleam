@@ -10,7 +10,6 @@ import gleamunison/dynamic_ffi.{to_dynamic}
 import gleamunison/genesis
 import gleamunison/identity.{type DefinitionRef, Local, Ref}
 import gleamunison/run_error
-import gleamunison/run_ref
 import gleeunit/should
 import run_support
 
@@ -98,27 +97,38 @@ pub fn too_few_arguments_is_refused_test() {
 }
 
 pub fn arity_comes_from_the_declared_type_test() {
-  ast.Builtin(ast.IntType) |> run_ref.arity_of |> should.equal(0)
-  int_fn(3, ast.Int(0))
-  |> fn(def) {
-    let assert ast.TermDef(typ: typ, ..) = def
-    typ
-  }
-  |> run_ref.arity_of
-  |> should.equal(3)
+  let #(cb, value) = insert(codebase.empty(), int_fn(0, ast.Int(7)))
+  let assert Ok(info) =
+    run_support.inspect_function(codebase.get_adapter(cb), value)
+  info.arity |> should.equal(0)
+  let #(cb, ref) = insert(codebase.empty(), int_fn(3, ast.Int(0)))
+  let assert Ok(info) =
+    run_support.inspect_function(codebase.get_adapter(cb), ref)
+  info.arity |> should.equal(3)
 }
 
 pub fn a_curried_type_counts_its_whole_chain_test() {
   // The surface language curries `(define (f a b) ...)` into nested one-arg
   // lambdas, so a two-parameter definition types as Fn([Int], Fn([Int], Int)).
   let int = ast.Builtin(ast.IntType)
-  let curried =
-    ast.Fn(
-      params: [int],
-      result: ast.Fn(params: [int], result: int, requires: ast.Required([])),
-      requires: ast.Required([]),
+  let body =
+    ast.Lambda(
+      binder: Local(0),
+      body: ast.Lambda(binder: Local(1), body: ast.Int(0)),
     )
-  run_ref.arity_of(curried) |> should.equal(2)
+  let definition =
+    ast.TermDef(
+      term: body,
+      typ: ast.Fn(
+        params: [int],
+        result: ast.Fn(params: [int], result: int, requires: ast.Required([])),
+        requires: ast.Required([]),
+      ),
+    )
+  let #(cb, ref) = insert(codebase.empty(), definition)
+  let assert Ok(info) =
+    run_support.inspect_function(codebase.get_adapter(cb), ref)
+  info.arity |> should.equal(2)
 }
 
 pub fn a_curried_two_parameter_definition_runs_test() {
