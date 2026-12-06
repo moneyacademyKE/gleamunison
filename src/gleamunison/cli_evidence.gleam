@@ -111,6 +111,10 @@ pub fn report(adapter: StorageAdapter, subject: String) -> String {
   report_with_policy(adapter, subject, trust.FixturesOnly)
 }
 
+/// A report under an explicit policy. Stays public because report hardcodes
+/// FixturesOnly, and test/signed_cli_evidence_test.gleam passes a real policy
+/// so admission and refusal are both pinned. The scan-once pin in
+/// test/evidence_snapshot_test.gleam drives this too.
 pub fn report_with_policy(
   adapter: StorageAdapter,
   subject: String,

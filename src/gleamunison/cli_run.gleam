@@ -115,6 +115,10 @@ fn execute(args: List(String)) -> Result(String, #(Int, String)) {
 /// run as though the branch had been applied. The default branch stays optional
 /// because a fresh store has no namespace and a self-contained definition still
 /// runs.
+///
+/// Stays public so test/cli_branch_scope_test.gleam can pin the data. run
+/// folds a missing branch into a halted process, so that test cannot drive
+/// this through the command.
 pub fn preflight_branch(
   adapter: storage.StorageAdapter,
   branch: Option(String),
@@ -132,7 +136,9 @@ pub fn preflight_branch(
 
 /// The branch-scope decision as data, so the wording is testable: `Error` when
 /// the named branch does not exist, `Ok(Some(warning))` when it exists but does
-/// not bind this content, `Ok(None)` when there is nothing to say.
+/// not bind this content, `Ok(None)` when there is nothing to say. Stays public
+/// for the same reason as preflight_branch: run folds the warning into stderr
+/// and the refusal into a halt, and the test pins the three values apart.
 ///
 /// The target itself is content: its hash is the same on every branch, so a
 /// branch that exists but does not bind it is legitimate — and worth saying out
