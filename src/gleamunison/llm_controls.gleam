@@ -108,7 +108,7 @@ pub fn validate(
 
 fn safe_text(value: String, limit: Int) -> Bool {
   value != ""
-  && string.byte_size(value) <= limit
+  && string.code_unit_size(value) <= limit
   && !string.contains(value, "\r")
   && !string.contains(value, "\n")
   && !string.contains(value, "\u{0}")
