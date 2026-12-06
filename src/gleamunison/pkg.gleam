@@ -162,6 +162,7 @@ pub fn install_from_store(
     manifest_hex,
     branch,
     trust.FixturesOnly,
+    option.None,
   )
 }
 
@@ -175,13 +176,17 @@ pub fn install_from_store_production(
   // configure a key — a resolution failure reported as a policy refusal, and
   // the wrong exit code for anything scripting the install.
   use root_ref <- result.try(manifest.ref_from_hex(manifest_hex))
-  use _ <- result.try(
-    manifest.fetch(adapter, root_ref) |> result.map(fn(_) { Nil }),
-  )
+  use root <- result.try(manifest.fetch(adapter, root_ref))
   case trust.production_policy() {
     Error(reason) -> Error(reason)
     Ok(policy) ->
-      install_from_store_with_policy(adapter, manifest_hex, branch, policy)
+      install_from_store_with_policy(
+        adapter,
+        manifest_hex,
+        branch,
+        policy,
+        option.Some(root),
+      )
   }
 }
 
@@ -190,6 +195,7 @@ fn install_from_store_with_policy(
   manifest_hex: String,
   branch: String,
   policy: trust.TrustPolicy,
+  known: option.Option(manifest.Manifest),
 ) -> Result(List(String), String) {
   use #(names, _visited) <- result.try(install_recursive(
     adapter,
@@ -197,6 +203,7 @@ fn install_from_store_with_policy(
     branch,
     set.new(),
     policy,
+    known,
   ))
   Ok(names)
 }
@@ -207,13 +214,19 @@ fn install_recursive(
   branch: String,
   visited: Set(String),
   policy: trust.TrustPolicy,
+  known: option.Option(manifest.Manifest),
 ) -> Result(#(List(String), Set(String)), String) {
   case set.contains(visited, manifest_hex) {
     True -> Ok(#([], visited))
     False -> {
       let visited = set.insert(visited, manifest_hex)
-      use ref <- result.try(manifest.ref_from_hex(manifest_hex))
-      use m <- result.try(manifest.fetch(adapter, ref))
+      use m <- result.try(case known {
+        option.Some(m) -> Ok(m)
+        option.None -> {
+          use ref <- result.try(manifest.ref_from_hex(manifest_hex))
+          manifest.fetch(adapter, ref)
+        }
+      })
       use def_refs <- result.try(
         list.try_map(m.defs, fn(d) {
           use ref <- result.try(manifest.ref_from_hex(manifest.def_hash(d)))
@@ -229,6 +242,7 @@ fn install_recursive(
             branch,
             vis,
             policy,
+            option.None,
           ))
           Ok(#(list.append(names, dn), vis2))
         }),

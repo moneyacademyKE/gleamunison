@@ -5,10 +5,14 @@
 //// wrong exit code for a script.
 
 import envoy
+import gleam/bit_array
 import gleam/string
+import gleamunison/identity
+import gleamunison/manifest
 import gleamunison/pkg
 import gleamunison/storage
 import gleeunit/should
+import test_ffi.{pd_counter_get, pd_counter_inc}
 
 const absent_hex =
   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -54,4 +58,31 @@ pub fn malformed_hash_is_refused_before_lookup_test() {
       string.contains(message, "invalid reference")
       |> should.be_true
   }
+}
+
+/// A production install that finds the manifest reads it once. The existence
+/// check and the install used to each fetch the same content-addressed bytes.
+pub fn production_install_fetches_the_root_manifest_once_test() {
+  envoy.set("GLEAMUNISON_EVIDENCE_SIGNING_KEY", "k")
+  let m =
+    manifest.Manifest(..manifest.new("solo", "1.0.0"), require_evidence: False)
+  let adapter = storage.inmemory()
+  let assert Ok(ref) = manifest.store(adapter, m)
+  let hex = identity.ref_hex(ref)
+  let key = bit_array.from_string("pkg-root-lookups")
+  let before = pd_counter_get(key)
+  let counting =
+    storage.StorageAdapter(..adapter, lookup: fn(asked) {
+      case asked == ref {
+        True -> {
+          let _ = pd_counter_inc(key)
+          adapter.lookup(asked)
+        }
+        False -> adapter.lookup(asked)
+      }
+    })
+  let result = pkg.install_from_store_production(counting, hex, "main")
+  envoy.unset("GLEAMUNISON_EVIDENCE_SIGNING_KEY")
+  let assert Ok(_) = result
+  pd_counter_get(key) - before |> should.equal(1)
 }
