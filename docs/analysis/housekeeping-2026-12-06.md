@@ -2,7 +2,9 @@
 
 **Repo:** `~/gleamunison` (github.com/moneyacademyKE/gleamunison)
 **Starting point:** `9796437` (the CI-green fix commit from the prior session)
-**Ending point:** `02571a3`, pushed, CI run [47692066935](https://github.com/moneyacademyKE/gleamunison/actions/runs/47692066935) — **all 8 jobs success**
+**Ending point:** `64ae179`, pushed — CI run
+[47693688753](https://github.com/moneyacademyKE/gleamunison/actions/runs/47693688753),
+**all 8 jobs success**
 **Suite:** 874 Gleam tests, playbook 930 passed / 0 failed / 242 excluded
 
 Three items were left open at the end of the last session. All three are now
@@ -102,32 +104,12 @@ intended order.
 
 The 52 `src/m_*.erl` genesis modules stay where they are. They are not
 generated output that leaked into `src/` — `docs/genesis-modules.md` documents
-them as checked-in genesis implementations with a purpose, `test/loader_availability_test.gleam`
-imports `gleamunison/genesis`, and `gleam build` and `gleam format --check`
-are both clean with them present. Moving them would be a large refactor
-justified by nothing but appearance. The prior note flagged them as looking
-like build output; they are not, and the doc was right there saying so.
-
----
-
-## Verification receipt
-
-Run from `/Users/moe/gleamunison` on `02571a3`, after the commit:
-
-| Gate | Command | Result |
-|---|---|---|
-| Build | `gleam build` | exit 0, no warnings |
-| Tests | `gleam test` | exit 0 — **874 passed, no failures** |
-| Format | `gleam format --check src test` | exit 0 |
-| Escript | `./build_escript.sh` | exit 0, byte-reproducible |
-| Artifact contract | `bash scripts/test_artifact.sh` | exit 0 |
-| Playbook | `bb scripts/run_playbook_tests.clj` | exit 0 — 930 passed, 0 failed, 242 excluded |
-| Level drift guard | `bb scripts/verify_real_levels.clj` | exit 0 |
-| CI contract | `bb scripts/test_ci_contract.clj` | exit 0, all checks PASS |
-| Release contract | `bb scripts/test_release_contract.clj` | exit 0 |
-| Upgrade/rollback | `bb scripts/test_upgrade_rollback.clj` | exit 0 |
-
-CI on the pushed commit: **8/8 jobs success**.
+them as checked-in genesis implementations with a purpose,
+`test/loader_availability_test.gleam` imports `gleamunison/genesis`, and
+`gleam build` and `gleam format --check` are both clean with them present.
+Moving them would be a large refactor justified by nothing but appearance. The
+prior note flagged them as looking like build output; they are not, and the doc
+was right there saying so.
 
 ## 5. The stale-artifact class now has a guard that fails on the mistake
 
@@ -178,13 +160,41 @@ proves the code is fine; it does not prove the test is. No fix was attempted,
 because guessing at a flake you cannot reproduce is how you break a suite that
 was working.
 
+---
+
+## Verification receipt
+
+Run from `/Users/moe/gleamunison` after the commits:
+
+| Gate | Command | Result |
+|---|---|---|
+| Build | `gleam build` | exit 0, no warnings |
+| Tests | `gleam test` | exit 0 — **874 passed, no failures** |
+| Format | `gleam format --check src test` | exit 0 |
+| Escript | `./build_escript.sh` | exit 0, byte-reproducible |
+| Artifact contract | `bash scripts/test_artifact.sh` | exit 0 |
+| Playbook | `bb scripts/run_playbook_tests.clj` | exit 0 — 930 passed, 0 failed, 242 excluded |
+| Level drift guard | `bb scripts/verify_real_levels.clj` | exit 0 |
+| CI contract | `bb scripts/test_ci_contract.clj` | exit 0, all checks PASS |
+| Release contract | `bb scripts/test_release_contract.clj` | exit 0 |
+| Upgrade/rollback | `bb scripts/test_upgrade_rollback.clj` | exit 0 |
+
+CI on the final pushed commit `64ae179`: **8/8 jobs success** —
+`gate-batteries`, `release-gates`, and both `test` matrix platforms × OTP
+27/28/29.
+
+The `release-gates` job now runs the two guards that previously existed only on
+disk, so that green run is the first CI evidence that `verify_real_levels.clj`
+and `test_ci_contract.clj` pass in the environment they were written for — not
+just on this laptop.
+
 ## Residual risk
 
 1. **`verify_real_levels.clj` is a guard, not a fix.** It makes the drift
    loud; it does not remove the hand-maintained list. The structural fix —
    deriving `real-levels` from the binary at runtime instead of hard-coding it
    — is still the better design and still unbuilt.
-2. **The stale-artifact class is now guarded, but only for this one file.**
+2. **The stale-artifact class is guarded only for this one file.**
    `test_ci_contract.clj` asserts `gleamunison_escript` is untracked. Nothing
    generalises it to "no build products in the index" — a future `dist/` or
    `*.beam` slip-through would not be caught. Worth a glob check eventually.
