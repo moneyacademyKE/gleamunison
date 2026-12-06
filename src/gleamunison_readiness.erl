@@ -67,23 +67,9 @@ bounded(Fun) ->
     end.
 
 storage_check() ->
-    case persistent_term:get({gleamunison, active_storage}, undefined) of
-        {ets, Tab} ->
-            _ = ets:lookup(Tab, <<0:256>>), {true, <<"ets_open">>};
-        {dets, Tab} ->
-            case gleamunison_storage:dets_lookup(Tab, <<0:256>>) of
-                {ok, _} -> {true, <<"dets_open">>};
-                _ -> {false, <<"storage_unavailable">>}
-            end;
-        {partitioned_dets, Dir} ->
-            %% Directory availability is not a claim of full shard integrity.
-            {filelib:is_dir(Dir), <<"partition_directory">>};
-        {mnesia, Tab} ->
-            case mnesia:system_info(is_running) of
-                yes -> {lists:member(Tab, mnesia:system_info(local_tables)), <<"mnesia_table">>};
-                _ -> {false, <<"mnesia_unavailable">>}
-            end;
-        _ -> {false, <<"storage_unavailable">>}
+    case gleamunison_storage:active() of
+        {ok, Backend} -> gleamunison_storage:health(Backend);
+        {error, _} -> {false, <<"storage_unavailable">>}
     end.
 
 version() ->

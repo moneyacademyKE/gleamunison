@@ -41,9 +41,9 @@ start_server_result(Port) when is_integer(Port) ->
 %% remote node pulling from a real server always received nothing. The server
 %% now opens the same store file every CLI command resolves.
 ensure_storage() ->
-    case persistent_term:get({gleamunison, active_storage}, undefined) of
-        undefined -> open_store();
-        _ -> ok
+    case gleamunison_storage:active() of
+        {error, _} -> open_store();
+        {ok, _} -> ok
     end.
 
 open_store() ->

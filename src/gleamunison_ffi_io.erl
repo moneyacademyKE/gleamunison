@@ -199,12 +199,13 @@ compute_diff(Peer) ->
     end.
 
 fetch_defs_binary(Refs) ->
-    case persistent_term:get({gleamunison, active_storage}, undefined) of
-        undefined -> [];
-        {Type, Tab} ->
+    case gleamunison_storage:active() of
+        {error, _} -> [];
+        {ok, {Type, Tab}} ->
             Lookup = fun(Hex) ->
                 case hex_to_ref(Hex) of
-                    {ok, {ref, {hash, Key}}} -> storage_lookup(Type, Tab, Key);
+                    {ok, {ref, {hash, Key}}} ->
+                        gleamunison_storage:backend_lookup(Type, Tab, Key);
                     {error, _} = Error -> Error
                 end
             end,
@@ -220,9 +221,9 @@ receive_pushed_defs(Defs) ->
     case gleamunison_cas:verify_batch(Defs) of
         {error, _} = Error -> Error;
         {ok, Verified} ->
-            case persistent_term:get({gleamunison, active_storage}, undefined) of
-                undefined -> {error, <<"storage_unavailable">>};
-                {Type, Tab} ->
+            case gleamunison_storage:active() of
+                {error, _} -> {error, <<"storage_unavailable">>};
+                {ok, {Type, Tab}} ->
                     case preflight_defs(Type, Tab, Verified) of
                         ok -> insert_defs(Type, Tab, Verified);
                         {error, _} = Error -> Error
@@ -232,7 +233,7 @@ receive_pushed_defs(Defs) ->
 
 preflight_defs(_Type, _Tab, []) -> ok;
 preflight_defs(Type, Tab, [{Ref, Bytes} | Rest]) ->
-    case storage_lookup(Type, Tab, Ref) of
+    case gleamunison_storage:backend_lookup(Type, Tab, Ref) of
         {ok, none} -> preflight_defs(Type, Tab, Rest);
         {ok, {some, Bytes}} -> preflight_defs(Type, Tab, Rest);
         {ok, {some, _Other}} -> {error, <<"content_conflict">>};
@@ -241,21 +242,10 @@ preflight_defs(Type, Tab, [{Ref, Bytes} | Rest]) ->
 
 insert_defs(_Type, _Tab, []) -> ok;
 insert_defs(Type, Tab, [{Ref, Bytes} | Rest]) ->
-    Result = case Type of
-        ets -> gleamunison_storage:insert(Tab, Ref, Bytes);
-        dets -> gleamunison_storage:dets_insert(Tab, Ref, Bytes);
-        partitioned_dets -> gleamunison_storage:partitioned_dets_insert(Tab, Ref, Bytes);
-        mnesia -> gleamunison_storage:mnesia_insert(Tab, Ref, Bytes)
-    end,
-    case Result of
+    case gleamunison_storage:backend_insert(Type, Tab, Ref, Bytes) of
         {ok, nil} -> insert_defs(Type, Tab, Rest);
         {error, Reason} -> storage_failure(Reason)
     end.
-
-storage_lookup(ets, Tab, Ref) -> gleamunison_storage:lookup(Tab, Ref);
-storage_lookup(dets, Tab, Ref) -> gleamunison_storage:dets_lookup(Tab, Ref);
-storage_lookup(partitioned_dets, Tab, Ref) -> gleamunison_storage:partitioned_dets_lookup(Tab, Ref);
-storage_lookup(mnesia, Tab, Ref) -> gleamunison_storage:mnesia_lookup(Tab, Ref).
 
 storage_failure(Reason) ->
     {error, iolist_to_binary(io_lib:format("storage failure: ~p", [Reason]))}.
@@ -278,10 +268,10 @@ evidence_for_subjects(Subjects) when is_list(Subjects) ->
     case gleamunison_storage:list_active_refs() of
         {error, Reason} -> storage_failure(Reason);
         {ok, Refs} ->
-            case persistent_term:get({gleamunison, active_storage}, undefined) of
-                {Type, Tab} ->
+            case gleamunison_storage:active() of
+                {ok, {Type, Tab}} ->
                     {ok, lists:filtermap(fun(Ref) ->
-                        case storage_lookup(Type, Tab, Ref) of
+                        case gleamunison_storage:backend_lookup(Type, Tab, Ref) of
                             {ok, {some, Bytes}} ->
                                 case evidence_subject(Bytes) of
                                     {ok, Subject} ->
@@ -294,7 +284,7 @@ evidence_for_subjects(Subjects) when is_list(Subjects) ->
                             _ -> false
                         end
                     end, Refs)};
-                undefined -> {ok, []}
+                {error, _} -> {ok, []}
             end
     end.
 
@@ -319,15 +309,15 @@ get_local_refs_hex() ->
     case gleamunison_storage:list_active_refs() of
         {error, Reason} -> storage_failure(Reason);
         {ok, Refs} ->
-            case persistent_term:get({gleamunison, active_storage}, undefined) of
-                {Type, Tab} ->
+            case gleamunison_storage:active() of
+                {ok, {Type, Tab}} ->
                     {ok, [ref_to_hex(R) || R <- Refs, is_content_row(Type, Tab, R)]};
-                undefined -> {ok, []}
+                {error, _} -> {ok, []}
             end
     end.
 
 is_content_row(Type, Tab, Ref) ->
-    case storage_lookup(Type, Tab, Ref) of
+    case gleamunison_storage:backend_lookup(Type, Tab, Ref) of
         {ok, {some, Bytes}} -> gleamunison_cas:verify(Ref, Bytes) =:= {ok, nil};
         _ -> false
     end.
