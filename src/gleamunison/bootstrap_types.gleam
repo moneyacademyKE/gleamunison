@@ -1,14 +1,16 @@
 //// Type constructors supplied by the runtime rather than user declarations.
 //// They are references in ordinary Type.App values, not a second type model.
 
-import gleam/bit_array
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleamunison/ast
-import gleamunison/identity.{type DefinitionRef, Ref, hash_bytes}
+import gleamunison/identity.{type DefinitionRef}
 
+/// The ref a builtin type constructor resolves to. Delegates to the one
+/// name-ref derivation in identity: a second copy here could drift and
+/// orphan every stored type reference.
 pub fn named(name: String) -> DefinitionRef {
-  Ref(hash_bytes(bit_array.from_string(name)))
+  identity.name_ref(name)
 }
 
 fn apply(name: String, args: List(ast.Type)) -> ast.Type {

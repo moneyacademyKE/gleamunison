@@ -6,7 +6,9 @@
 //// out here rather than recomputed from the same code under test.
 
 import gleam/list
+import gleamunison/bootstrap_types
 import gleamunison/identity
+import gleamunison/llm
 import gleamunison/pipeline
 import gleamunison/repl_eval
 import gleeunit/should
@@ -53,4 +55,23 @@ pub fn the_demoted_delegates_still_agree_with_identity_test() {
 pub fn the_runtime_module_name_follows_the_pinned_hash_test() {
   identity.runtime_module_name(identity.name_ref("Console"))
   |> should.equal("m_74eafa15")
+}
+
+/// bootstrap_types.named and llm.ability_ref each re-derived this hash by
+/// hand before they delegated. Their hex is pinned here so a change to
+/// identity's derivation cannot silently orphan the builtin type refs or the
+/// ability frame keys the LLM handler dispatches on.
+pub fn the_builtin_type_and_ability_refs_are_pinned_test() {
+  bootstrap_types.named("List") |> should.equal(identity.name_ref("List"))
+  llm.ability_ref() |> should.equal(identity.name_ref("LLM"))
+
+  identity.ref_hex(bootstrap_types.named("List"))
+  |> should.equal(
+    "6f202f54a7b2d8fe42aa804eabe48ef900cdf73a74c570a47fd1b1a4920a051d",
+  )
+
+  identity.ref_hex(llm.ability_ref())
+  |> should.equal(
+    "674900a77b798af1723bbfc31f01c199e4a1ea6f19aeff9791d6318ca12979b5",
+  )
 }

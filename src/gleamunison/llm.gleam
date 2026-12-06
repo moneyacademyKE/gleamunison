@@ -22,7 +22,7 @@ import gleamunison/dynamic_ffi.{from_dynamic, to_dynamic}
 import gleamunison/effects.{type HandlerFrame, type OpHandler, HandlerFrame}
 import gleamunison/env
 import gleamunison/http_client
-import gleamunison/identity.{type DefinitionRef, Ref}
+import gleamunison/identity.{type DefinitionRef}
 import gleamunison/json
 import gleamunison/llm_budget
 import gleamunison/llm_controls
@@ -33,11 +33,12 @@ import gleamunison/llm_types.{
 }
 import gleamunison/llm_wire
 
+/// Abilities resolve by name hash through identity.name_ref, the one
+/// derivation: surface `(do LLM ...)` compiles against this ref, so handler
+/// frames keyed here actually dispatch. The genesis ordinal ref was a
+/// mismatch.
 pub fn ability_ref() -> DefinitionRef {
-  // Abilities resolve by name hash (same rule as elaborate.ref_for_name):
-  // surface `(do LLM ...)` compiles against this ref, so handler frames
-  // keyed here actually dispatch. The genesis ordinal ref was a mismatch.
-  Ref(identity.hash_bytes(<<"LLM">>))
+  identity.name_ref("LLM")
 }
 
 fn provider_name(provider: Provider) -> String {
