@@ -6,6 +6,13 @@ Mnesia.nonode@nohost/
 test_file.txt
 .DS_Store
 
+# build output of ./build_escript.sh — reproducible from source, so it is a
+# build product, not a source file. Tracking it meant every build dirtied the
+# tree, and the tracked copy had been frozen at v3.11.0 (it has no `version`
+# command at all), so a fresh clone ran a 17-version-old binary and
+# scripts/test_artifact.sh failed against it before anything was built.
+gleamunison_escript
+
 # Web build artifacts
 website/node_modules/
 website/dist/

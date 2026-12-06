@@ -55,14 +55,27 @@ jobs:
       - run: gleam deps download
       - run: ./build_escript.sh
       - name: Playbook conformance (default mode)
-        # 946 documented examples driven through a live REPL in ~11s. This is
-        # the only broad end-to-end conformance signal the project has, and
-        # it previously ran only in the local gate, so conformance
-        # regressions could land on main green (bk-389b). Strict mode is a
-        # completeness report, not a gate: see scripts/README.md.
+        # 930 executable examples driven through a live REPL in ~11s; 242 more
+        # are excluded by scripts/playbook_policy.clj because no case in them
+        # can execute. This is the only broad end-to-end conformance signal the
+        # project has, and it previously ran only in the local gate, so
+        # conformance regressions could land on main green (bk-389b). Strict
+        # mode is a completeness report, not a gate: see scripts/README.md.
         run: bb scripts/run_playbook_tests.clj
+      - name: Playbook level set agrees with the shipped binary
+        # scripts/run_playbook_tests.clj hard-codes which levels it treats as
+        # real. When 38fcf5b deleted the hollow levels 49/50/52/53 from the
+        # runtime, that set kept expecting them and the gate went red with
+        # `Unknown command: 'level49'`. This guard reads the set out of the
+        # runner and probes the artifact, so the two cannot drift silently.
+        run: bb scripts/verify_real_levels.clj
       - run: bb scripts/test_release_contract.clj
       - run: bb scripts/test_upgrade_rollback.clj
+      - name: CI workflow contract
+        # Asserts the shape of .github/workflows/publish.yml — and until now
+        # nothing invoked it, so it was a guard that only existed in the
+        # filesystem. A workflow edit that breaks the contract now fails here.
+        run: bb scripts/test_ci_contract.clj
 
   # The artifact is built before this job, so the real stdio pump is
   # exercised against the same BEAMs CI packages. The lsp-stdio probe runs
