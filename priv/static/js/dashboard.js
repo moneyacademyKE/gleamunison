@@ -122,6 +122,13 @@ function updateStats() {
     .catch(e => console.error('Status fetch failed', e));
 }
 
+function moduleName(m) {
+  // /api/status sends plain names (gleamunison_runtime:loaded_modules/0), but
+  // the safety test also exercises the richer {name, hash, diagnostics} shape.
+  // Render the name as text either way; never let an object stringify.
+  return typeof m === 'string' ? m : (m && m.name != null ? String(m.name) : '');
+}
+
 function updateModuleList(modules) {
   const listDiv = document.getElementById('module-list');
   if (!listDiv) return;
@@ -132,7 +139,7 @@ function updateModuleList(modules) {
     modules.forEach(m => {
       const item = document.createElement('div');
       item.className = 'module-item';
-      item.append(textElement('span', '', m), textElement('span', 'module-tag', 'BEAM'));
+      item.append(textElement('span', '', moduleName(m)), textElement('span', 'module-tag', 'BEAM'));
       listDiv.appendChild(item);
     });
   }

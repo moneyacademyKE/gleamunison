@@ -1,6 +1,27 @@
 ;; Explicit manual/non-executable examples; never passing tests.
 ;; Source changes invalidate an entry; --strict rejects all exclusions.
-{65
+;; Retired levels: 38fcf5b deleted the level49/50/52/53 implementations from the
+;; runtime ("hollow conformance levels"). Their playbook sections stay as
+;; history, so the cases still parse but nothing can execute them. Listing them
+;; here is the honest disposition — the sections are documentation, not tests.
+;; Re-check with `bb scripts/run_playbook_tests.clj 49,50,52,53` before editing.
+{
+ 49
+ {:reason "no executable cases",
+  :source-sha256
+  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"},
+ 50
+ {:reason "interactive/effectful example needs a dedicated harness",
+  :source-sha256
+  "4ccf8f508cb76a21d8e7ee9beb4f303865976dd8651b0873684acdb01af9d575"},
+ 52
+ {:reason "no executable cases",
+  :source-sha256
+  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"},
+ 53
+ {:reason "no executable cases",
+  :source-sha256
+  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"},65
  {:reason "no executable cases",
   :source-sha256
   "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"},
