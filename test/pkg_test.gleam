@@ -236,6 +236,33 @@ pub fn publish_preserves_effect_flag_test() {
   manifest.def_effectful(def) |> should.equal(True)
 }
 
+/// A failure while storing the manifest is not flattened to four words:
+/// manifest.store's described reason reaches the caller intact.
+pub fn publish_reports_store_failure_test() {
+  let adapter = storage.inmemory()
+  let content = string.pad_end("aaa111", 64, "0")
+  let pairs = [#("get-json", content, False)]
+  let assert Ok(_) =
+    evidence.attach(adapter, content, evidence.Test, "pass", "{}", 1)
+  // Same store for reads (so the turnstile can find the evidence), but
+  // writes fail the way a full disk does.
+  let broken =
+    storage.StorageAdapter(..adapter, insert: fn(_, _) {
+      Error(storage.IoError("disk full"))
+    })
+  let assert Error(messages) =
+    pkg.publish_to_store(
+      broken,
+      pairs,
+      "http-utils",
+      "1.0.0",
+      trust.FixturesOnly,
+    )
+  let assert [msg] = messages
+  string.starts_with(msg, "store manifest: ") |> should.be_true
+  string.contains(msg, "disk full") |> should.be_true
+}
+
 /// Deps install recursively: installing the root also installs its
 /// dependency's defs, and both land on the branch.
 pub fn install_recurses_into_deps_test() {

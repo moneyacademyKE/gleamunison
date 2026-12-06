@@ -270,16 +270,6 @@ pub fn publish_to_store(
   version: String,
   policy: trust.TrustPolicy,
 ) -> Result(String, List(String)) {
-  publish_to_store_with_policy(adapter, defs, name, version, policy)
-}
-
-fn publish_to_store_with_policy(
-  adapter: StorageAdapter,
-  defs: List(#(String, String, Bool)),
-  name: String,
-  version: String,
-  policy: trust.TrustPolicy,
-) -> Result(String, List(String)) {
   use _ <- result.try(turnstile.check_with_policy(adapter, defs, policy))
   let m =
     list.fold(defs, manifest.new(name, version), fn(m, d) {
@@ -287,6 +277,9 @@ fn publish_to_store_with_policy(
     })
   case manifest.store(adapter, m) {
     Ok(ref) -> Ok(identity.ref_hex(ref))
-    Error(_) -> Error(["store manifest failed"])
+    // manifest.store already renders the backend's failure
+    // ("store manifest: <storage.describe_error>"); discarding it made a
+    // disk-full or permission failure reach the CLI as four words.
+    Error(reason) -> Error([reason])
   }
 }
