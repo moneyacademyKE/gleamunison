@@ -1,5 +1,6 @@
 -module(gleamunison_ffi_test).
--export([test_storage_owner_survives/0, test_effects_runtime/0, test_ffi_io_coverage/0]).
+-export([test_storage_owner_survives/0, test_effects_runtime/0, test_ffi_io_coverage/0,
+         saturation_limits_probe/0]).
 -export([start_echo_server/0, start_slow_server/0]).
 -export([start_http_server/1, stop_http_server/0, http_get/2, http_post/3, http_post_auth/4,
          http_post_auth_length/5, set_http_token/1,
@@ -617,6 +618,22 @@ observability_probe(2) ->
     RedactedPresent = lists:any(
         fun({_K, V}) -> V =:= <<"[redacted]">> end, Headers),
     NoSecretInExport andalso NoSecretInTrace andalso RedactedPresent.
+
+%% The saturation report must carry the SAME limits the owners enforce, via
+%% their accessors. If someone re-hardcodes a literal into saturation/0 and
+%% the owner macro later drifts, this stops agreeing with the accessors and
+%% the pin fails. Catches re-hardcoding; the JSON literal pins in
+%% observability_recovery_test catch macro-tuning that forgot the report.
+saturation_limits_probe() ->
+    Sat = gleamunison_observability:saturation(),
+    W = gleamunison_http:max_workers(),
+    R = gleamunison_mcp_session:max_requests(),
+    S = gleamunison_http_routes:max_sse_clients(),
+    T = gleamunison_trace:max_traces(),
+    L = gleamunison_log:max_entries(),
+    #{http_worker_limit := W, mcp_request_limit := R, sse_client_limit := S,
+      trace_entry_limit := T, log_entry_limit := L} = Sat,
+    true.
 
 %% A metric name over 128 bytes is refused at the API edge and never lands
 %% in the registry.

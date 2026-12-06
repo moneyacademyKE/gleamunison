@@ -2,7 +2,7 @@
 -behaviour(gen_server).
 -export([start_link/1, start_server/1, start_server_result/1, stop_server/0, init/1, handle_call/3,
          handle_cast/2, handle_info/2, terminate/2, worker_count/1, ensure_storage/0,
-         listener/0, forget_listener/0]).
+         listener/0, forget_listener/0, max_workers/0]).
 
 -define(MAX_BODY_BYTES, 1048576).
 -define(MAX_HEADER_COUNT, 64).
@@ -180,6 +180,10 @@ listener() ->
 forget_listener() ->
     persistent_term:erase({gleamunison_http, listener}),
     ok.
+
+%% Read-bound accessor: the report surface reads the same macro the accept
+%% loop enforces, so the reported limit cannot drift from the real one.
+max_workers() -> ?MAX_WORKERS.
 
 handle_call(stop, _From, State) -> {stop, normal, ok, State};
 handle_call(_Request, _From, State) -> {reply, {error, unsupported}, State}.

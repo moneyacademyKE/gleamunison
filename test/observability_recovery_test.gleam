@@ -10,6 +10,9 @@ fn export_json() -> String
 @external(erlang, "gleamunison_ffi_test", "observability_probe")
 fn observability_redaction_probe(mode: Int) -> Bool
 
+@external(erlang, "gleamunison_ffi_test", "saturation_limits_probe")
+fn saturation_limits_probe() -> Bool
+
 @external(erlang, "gleamunison_ffi_test", "metrics_restart_probe")
 fn metrics_restart_probe() -> Bool
 
@@ -39,6 +42,10 @@ pub fn export_reports_saturation_limits_test() {
   string.contains(json, "\"sse_client_limit\":32") |> should.be_true
   string.contains(json, "\"trace_entry_limit\":512") |> should.be_true
   string.contains(json, "\"log_entry_limit\":1024") |> should.be_true
+}
+
+pub fn saturation_limits_match_owner_accessors_test() {
+  saturation_limits_probe() |> should.be_true
 }
 
 pub fn trace_table_survives_being_deleted_test() {

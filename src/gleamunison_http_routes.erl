@@ -3,7 +3,8 @@
          handle_mcp_route/2, serve_static/2, handle_status_route/1, handle_sse_route/1,
          handle_processes_route/1, handle_sync_status_route/1,
          handle_logs_route/1, handle_observability_route/1,
-         handle_traces_route/1, handle_trace_detail_route/2, handle_app_route/3]).
+         handle_traces_route/1, handle_trace_detail_route/2, handle_app_route/3,
+         max_sse_clients/0]).
 
 -define(MAX_SSE_CLIENTS, 32).
 
@@ -13,6 +14,10 @@ is_localhost(Socket) ->
         {ok, {{0, 0, 0, 0, 0, 0, 0, 1}, _}} -> true;
         _ -> false
     end.
+
+%% Read-bound accessor: the report surface reads the same ceiling
+%% handle_sse_route enforces, so the two cannot drift apart.
+max_sse_clients() -> ?MAX_SSE_CLIENTS.
 
 handle_eval_route(Socket, <<"?expr=", Expr/binary>>) ->
     handle_eval_route(Socket, Expr);

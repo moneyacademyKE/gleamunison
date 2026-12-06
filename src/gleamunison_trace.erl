@@ -1,6 +1,6 @@
 -module(gleamunison_trace).
 -export([start_trace/0, capture_request/3, list_traces/0, get_trace/1,
-         clear_traces/0, trace_count/0]).
+         clear_traces/0, trace_count/0, max_traces/0]).
 
 -define(TRACE_TABLE, gleamunison_traces).
 %% The trace table is a bounded cache, not a record: at most MAX_TRACES
@@ -31,6 +31,10 @@ ensure_table() ->
 trace_count() ->
     ensure_table(),
     ets:info(?TRACE_TABLE, size).
+
+%% Read-bound accessor: the report surface reads the same ceiling the eviction
+%% loop enforces, so the two cannot drift apart.
+max_traces() -> ?MAX_TRACES.
 
 list_traces() ->
     ensure_table(),

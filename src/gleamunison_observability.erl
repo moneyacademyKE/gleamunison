@@ -56,7 +56,8 @@ max_num(A, B) when is_number(A), is_number(B) -> erlang:max(A, B).
 
 traces_snapshot() ->
     Recent = [trace_summary(E) || E <- gleamunison_trace:list_traces()],
-    #{count => gleamunison_trace:trace_count(), limit => 512, recent => Recent}.
+    #{count => gleamunison_trace:trace_count(), limit => gleamunison_trace:max_traces(),
+      recent => Recent}.
 
 trace_summary({TS, Id, Method, Path, _Headers}) ->
     #{id => Id, timestamp => TS, method => Method, path => Path}.
@@ -75,13 +76,13 @@ log_summary(_) ->
 %% read this so the limits cannot drift apart from the probes.
 saturation() ->
     #{http_workers => http_worker_count(),
-      http_worker_limit => 64,
+      http_worker_limit => gleamunison_http:max_workers(),
       mcp_active => mcp_active_count(),
-      mcp_request_limit => 64,
+      mcp_request_limit => gleamunison_mcp_session:max_requests(),
       sse_clients => ets_size(gleamunison_sse_clients),
-      sse_client_limit => 32,
+      sse_client_limit => gleamunison_http_routes:max_sse_clients(),
       trace_entries => gleamunison_trace:trace_count(),
-      trace_entry_limit => 512,
+      trace_entry_limit => gleamunison_trace:max_traces(),
       log_entries => gleamunison_log:log_count(),
       log_entry_limit => gleamunison_log:max_entries()}.
 

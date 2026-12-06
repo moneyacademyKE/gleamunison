@@ -2,7 +2,7 @@
 -behaviour(gen_server).
 -define(MAX_REQUESTS, 64).
 -export([start_link/1, start/1, stop/0, init/1, handle_call/3, handle_cast/2,
-         handle_info/2, terminate/2]).
+         handle_info/2, terminate/2, max_requests/0]).
 
 %% MCP is a bounded gateway, not a second codebase session. Each request reads
 %% the current snapshot from the supervised web session, the sole scratch owner.
@@ -27,6 +27,10 @@ stop() ->
     gleamunison_runtime_sup:stop_mcp(),
     gleamunison_runtime_sup:stop_web_session(),
     nil.
+
+%% Read-bound accessor: the report surface reads the same macro init() puts
+%% into the session state, so the reported limit cannot drift from the real one.
+max_requests() -> ?MAX_REQUESTS.
 
 init(_) ->
     process_flag(trap_exit, true),
