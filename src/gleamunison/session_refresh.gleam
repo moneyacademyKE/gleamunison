@@ -9,27 +9,16 @@ import gleamunison/generation_loop
 import gleamunison/llm
 import gleamunison/mcp_session.{type SessionState}
 import gleamunison/mcp_write
+import gleamunison/storage
 
 pub fn publish(
   previous: SessionState,
   source: String,
 ) -> Result(#(String, SessionState), String) {
-  use _ <- result.try(mcp_write.check_writable())
-  use context <- result.try(cli_lifecycle.resolve_context(None))
-  use adapter <- result.try(active_storage.active_or_open())
-  use branch <- result.try(cli_lifecycle.resolve_branch())
-  use publication <- result.try(agent_publish.publish_source(
-    adapter,
-    source,
-    branch,
-    False,
-    cli_lifecycle.root_dir(context),
-  ))
-  use fresh <- result.try(mcp_session.boot_configured())
-  Ok(#(
-    agent_publish.json(publication),
-    mcp_session.overlay_scratch(fresh, previous),
-  ))
+  refresh(previous, fn(adapter, branch, root) {
+    agent_publish.publish_source(adapter, source, branch, False, root)
+    |> result.map(agent_publish.json)
+  })
 }
 
 pub fn generate(
@@ -46,21 +35,33 @@ fn generate_with(
   plan: generation_loop.Plan,
   provider: generation_loop.Provider,
 ) -> Result(#(String, SessionState), String) {
+  refresh(previous, fn(adapter, branch, root) {
+    generation_loop.generate_with_provider(
+      adapter,
+      root,
+      branch,
+      False,
+      plan,
+      provider,
+    )
+    |> result.map(generation_loop.json)
+  })
+}
+
+fn refresh(
+  previous: SessionState,
+  operation: fn(storage.StorageAdapter, String, String) ->
+    Result(String, String),
+) -> Result(#(String, SessionState), String) {
   use _ <- result.try(mcp_write.check_writable())
   use context <- result.try(cli_lifecycle.resolve_context(None))
   use adapter <- result.try(active_storage.active_or_open())
   use branch <- result.try(cli_lifecycle.resolve_branch())
-  use outcome <- result.try(generation_loop.generate_with_provider(
+  use json <- result.try(operation(
     adapter,
-    cli_lifecycle.root_dir(context),
     branch,
-    False,
-    plan,
-    provider,
+    cli_lifecycle.root_dir(context),
   ))
   use fresh <- result.try(mcp_session.boot_configured())
-  Ok(#(
-    generation_loop.json(outcome),
-    mcp_session.overlay_scratch(fresh, previous),
-  ))
+  Ok(#(json, mcp_session.overlay_scratch(fresh, previous)))
 }
