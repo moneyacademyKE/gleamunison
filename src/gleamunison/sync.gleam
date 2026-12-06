@@ -142,6 +142,12 @@ pub fn fetch_evidence(
 
 /// Every received chunk must answer a ref we actually asked for. A peer
 /// sending unsolicited chunks fails the transfer loudly.
+///
+/// Stays public because the only pin is the direct test. `fetch_refs` and
+/// `pull_sync` ask the transport for a set and the transport returns only
+/// that set, so neither public path can be handed an extra blob. Gleam
+/// tests cannot call a private function, and privatizing this would drop
+/// the pin. (bk-1df1)
 pub fn validate_chunk_set(
   requested: List(String),
   received: List(#(String, BitArray)),

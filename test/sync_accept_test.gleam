@@ -44,6 +44,8 @@ pub fn accept_chunk_rejects_conflicting_bytes_test() {
     sync.accept_chunk(test_peer(), cb, ref, forged)
 }
 
+/// The transport only returns refs that were requested, so `fetch_refs`
+/// cannot be handed an extra blob. This pin stays on the function itself.
 pub fn validate_chunk_set_rejects_unsolicited_chunks_test() {
   let requested = ["aaaa", "bbbb"]
   let assert Ok(Nil) =
@@ -51,7 +53,10 @@ pub fn validate_chunk_set_rejects_unsolicited_chunks_test() {
       #("aaaa", <<>>),
       #("bbbb", <<>>),
     ])
-  let assert Error(_) = sync.validate_chunk_set(requested, [#("cccc", <<>>)])
+  let assert Error(TransferFailed(_, message)) =
+    sync.validate_chunk_set(requested, [#("cccc", <<>>)])
+  message
+  |> should.equal("unsolicited chunk: cccc")
 }
 
 /// The admission guarantee the "sync bypasses the gate" worry is about: a
