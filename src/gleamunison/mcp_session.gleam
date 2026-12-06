@@ -260,6 +260,28 @@ fn eval_terms_collecting(
   terms: List(elab_types.SurfaceTerm),
   last: String,
 ) -> Result(#(String, SessionState), String) {
+  eval_terms_tagged(state, terms, last, "session_expr")
+}
+
+fn eval_terms(
+  state: SessionState,
+  terms: List(elab_types.SurfaceTerm),
+) -> Result(SessionState, String) {
+  eval_terms_tagged(state, terms, "", "mcp_boot")
+  |> result.map(fn(pair) { pair.1 })
+}
+
+/// The one term walker both evaluation paths share. A `define` binds the
+/// name, anything else is an expression; the tag names the evaluator's
+/// provenance, and `last` is the value of the term evaluated before this
+/// list began. Define dispatch, cache threading, and both error sentences
+/// exist only here.
+fn eval_terms_tagged(
+  state: SessionState,
+  terms: List(elab_types.SurfaceTerm),
+  last: String,
+  tag: String,
+) -> Result(#(String, SessionState), String) {
   case terms {
     [] -> Ok(#(last, state))
     [term, ..rest] -> {
@@ -267,44 +289,18 @@ fn eval_terms_collecting(
         elab_types.SList([elab_types.SVar("define"), elab_types.SVar(name), val]) ->
           case repl_eval.handle_define(name, val, state.cache, state.defs) {
             Ok(#(cache, defs)) ->
-              eval_terms_collecting(with_defs(state, cache, defs), rest, name)
+              eval_terms_tagged(with_defs(state, cache, defs), rest, name, tag)
             Error(err) -> Error("define " <> name <> ": " <> err)
           }
         _ ->
-          case
-            repl_eval.do_eval(term, "session_expr", state.cache, state.defs)
-          {
+          case repl_eval.do_eval(term, tag, state.cache, state.defs) {
             Ok(#(value, _, cache)) ->
-              eval_terms_collecting(
+              eval_terms_tagged(
                 SessionState(..state, cache: cache),
                 rest,
                 value,
+                tag,
               )
-            Error(err) -> Error("eval: " <> err)
-          }
-      }
-    }
-  }
-}
-
-fn eval_terms(
-  state: SessionState,
-  terms: List(elab_types.SurfaceTerm),
-) -> Result(SessionState, String) {
-  case terms {
-    [] -> Ok(state)
-    [term, ..rest] -> {
-      case term {
-        elab_types.SList([elab_types.SVar("define"), elab_types.SVar(name), val]) ->
-          case repl_eval.handle_define(name, val, state.cache, state.defs) {
-            Ok(#(cache, defs)) ->
-              eval_terms(with_defs(state, cache, defs), rest)
-            Error(err) -> Error("define " <> name <> ": " <> err)
-          }
-        _ ->
-          case repl_eval.do_eval(term, "mcp_boot", state.cache, state.defs) {
-            Ok(#(_, _, cache)) ->
-              eval_terms(SessionState(..state, cache: cache), rest)
             Error(err) -> Error("eval: " <> err)
           }
       }
