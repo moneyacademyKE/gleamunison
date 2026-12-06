@@ -57,7 +57,7 @@ start_db() ->
 stop_http() ->
     Result = stop_child(http),
     case Result of
-        ok -> persistent_term:erase({gleamunison_http, listener});
+        ok -> gleamunison_http:forget_listener();
         _ -> ok
     end,
     Result.

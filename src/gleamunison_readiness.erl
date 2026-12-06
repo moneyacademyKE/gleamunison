@@ -114,10 +114,10 @@ memory_limit() ->
     end.
 
 service_check(http) ->
-    case persistent_term:get({gleamunison_http, listener}, undefined) of
-        {Pid, Socket} when is_pid(Pid) ->
+    case gleamunison_http:listener() of
+        {ok, {Pid, Socket}} ->
             {is_process_alive(Pid) andalso listener_open(Socket), <<"http_listener">>};
-        _ -> {false, <<"http_not_running">>}
+        none -> {false, <<"http_not_running">>}
     end;
 service_check(mcp) ->
     case whereis(gleamunison_mcp_session) of

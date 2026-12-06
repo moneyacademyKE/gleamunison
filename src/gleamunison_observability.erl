@@ -86,8 +86,8 @@ saturation() ->
       log_entry_limit => gleamunison_log:max_entries()}.
 
 http_worker_count() ->
-    case persistent_term:get({gleamunison_http, listener}, undefined) of
-        {Pid, _Socket} when is_pid(Pid) ->
+    case gleamunison_http:listener() of
+        {ok, {Pid, _Socket}} ->
             case try gleamunison_http:worker_count(Pid) of
                 Count -> Count
             catch
@@ -96,7 +96,7 @@ http_worker_count() ->
                 N when is_integer(N) -> N;
                 _ -> 0
             end;
-        _ -> 0
+        none -> 0
     end.
 
 mcp_active_count() ->

@@ -1,7 +1,8 @@
 -module(gleamunison_http).
 -behaviour(gen_server).
 -export([start_link/1, start_server/1, start_server_result/1, stop_server/0, init/1, handle_call/3,
-         handle_cast/2, handle_info/2, terminate/2, worker_count/1, ensure_storage/0]).
+         handle_cast/2, handle_info/2, terminate/2, worker_count/1, ensure_storage/0,
+         listener/0, forget_listener/0]).
 
 -define(MAX_BODY_BYTES, 1048576).
 -define(MAX_HEADER_COUNT, 64).
@@ -166,6 +167,20 @@ worker_count(Pid) when is_pid(Pid) ->
         #{workers := Workers} -> map_size(Workers)
     end.
 
+%% The one owner of the {gleamunison_http, listener} persistent_term key.
+%% Other modules read the live listener through listener/0 and erase it
+%% through forget_listener/0; no other module spells the key or the
+%% {pid(), port()} payload shape.
+listener() ->
+    case persistent_term:get({gleamunison_http, listener}, none) of
+        {Pid, _} = Listener when is_pid(Pid) -> {ok, Listener};
+        _ -> none
+    end.
+
+forget_listener() ->
+    persistent_term:erase({gleamunison_http, listener}),
+    ok.
+
 handle_call(stop, _From, State) -> {stop, normal, ok, State};
 handle_call(_Request, _From, State) -> {reply, {error, unsupported}, State}.
 handle_cast(_, State) -> {noreply, State}.
@@ -194,7 +209,7 @@ terminate(_, #{socket := Socket, acceptor := Acceptor, workers := Workers}) ->
     _ = try gen_tcp:close(Socket) catch _:_ -> ok end,
     exit(Acceptor, shutdown),
     maps:foreach(fun(Pid, _) -> exit(Pid, shutdown) end, Workers),
-    persistent_term:erase({gleamunison_http, listener}),
+    forget_listener(),
     ok.
 
 accept_loop(Owner, ListenSocket) ->
