@@ -40,15 +40,38 @@ type Entry {
   )
 }
 
-/// Render an admission refusal as the canonical CLI guidance.
+/// The one spelling of the missing-evidence prefix: the refused names.
+fn refused_names(missing: List(Subject)) -> String {
+  "publish: REFUSED — no evidence for: "
+  <> string.join(list.map(missing, fn(s) { s.name }), ", ")
+}
+
+/// Render an admission refusal for the agent/MCP surface.
 pub fn describe_error(error: AdmitError) -> String {
   case error {
     MissingEvidence(missing) ->
-      "publish: REFUSED — no evidence for: "
-      <> string.join(list.map(missing, fn(s) { s.name }), ", ")
-      <> "; run tests or attest the named content hashes"
+      refused_names(missing) <> "; run tests or attest the named content hashes"
     Failed(reason) -> reason
   }
+}
+
+/// The human CLI's refusal report. It names the content hash of every
+/// refused definition: the hash is what evidence attaches to, and publish is
+/// the only command that prints one, while refusing to print it. Shares the
+/// refused-names prefix with `describe_error`, so the sentence has one owner.
+pub fn refusal_report(path: String, missing: List(Subject)) -> String {
+  let hashes =
+    list.map(missing, fn(subject) {
+      "  " <> subject.name <> "  #" <> subject.content_ref
+    })
+  refused_names(missing)
+  <> "\npublish: content hashes (attest these):\n"
+  <> string.join(hashes, "\n")
+  <> "\npublish: pure defs need `gleam run -- test "
+  <> path
+  <> "` (evidence attaches to the content hash);"
+  <> " effectful defs may instead carry human attestation:"
+  <> " `gleam run -- evidence attest <hash> io <note>`"
 }
 
 /// Elaborate selected definitions exactly once, keeping the term needed for

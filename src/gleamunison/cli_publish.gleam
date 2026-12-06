@@ -11,7 +11,6 @@ import gleam/io
 import gleam/list
 import gleam/option.{None}
 import gleam/result
-import gleam/string
 import gleamunison/cli_lifecycle
 import gleamunison/cli_result
 import gleamunison/elab_types.{SurfaceTermDef}
@@ -94,7 +93,7 @@ fn publish_with_store(
               }
               case decision {
                 Error(publication.MissingEvidence(missing)) ->
-                  fail(refusal_message(path, missing))
+                  fail(publication.refusal_report(path, missing))
                 Error(publication.Failed(reason)) -> fail("publish: " <> reason)
                 Ok(_) -> {
                   write_manifest(manifest_path, selected)
@@ -118,27 +117,6 @@ fn publish_with_store(
         }
       }
   }
-}
-
-// Name the hash of every refused definition. Without it the attestation path
-// for an effectful def is unreachable: the hash is what evidence attaches to,
-// and publish was the only command that printed one — while refusing to print
-// it.
-fn refusal_message(path: String, missing: List(publication.Subject)) -> String {
-  let names = list.map(missing, fn(subject) { subject.name })
-  let hashes =
-    list.map(missing, fn(subject) {
-      "  " <> subject.name <> "  #" <> subject.content_ref
-    })
-  "publish: REFUSED — no evidence for: "
-  <> string.join(names, ", ")
-  <> "\npublish: content hashes (attest these):\n"
-  <> string.join(hashes, "\n")
-  <> "\npublish: pure defs need `gleam run -- test "
-  <> path
-  <> "` (evidence attaches to the content hash);"
-  <> " effectful defs may instead carry human attestation:"
-  <> " `gleam run -- evidence attest <hash> io <note>`"
 }
 
 /// Record the admitted subjects in the store-local index. A read failure is a
