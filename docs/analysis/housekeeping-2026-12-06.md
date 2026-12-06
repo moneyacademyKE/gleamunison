@@ -179,16 +179,12 @@ Run from `/Users/moe/gleamunison` after the commits:
 | Release contract | `bb scripts/test_release_contract.clj` | exit 0 |
 | Upgrade/rollback | `bb scripts/test_upgrade_rollback.clj` | exit 0 |
 
-CI on the final pushed commit `64ae179`: **8/8 jobs success** —
-`gate-batteries`, `release-gates`, and both `test` matrix platforms × OTP
-27/28/29.
+CI on `64ae179`: **8/8 jobs success** — `gate-batteries`, `release-gates`, and
+both `test` matrix platforms × OTP 27/28/29. `release-gates` now runs the two
+guards that previously existed only on disk, so that run is the first CI
+evidence they pass in the environment they were written for, not just here.
 
-The `release-gates` job now runs the two guards that previously existed only on
-disk, so that green run is the first CI evidence that `verify_real_levels.clj`
-and `test_ci_contract.clj` pass in the environment they were written for — not
-just on this laptop.
-
-## Residual risk
+## 7. Residual risk
 
 1. **`verify_real_levels.clj` is a guard, not a fix.** It makes the drift
    loud; it does not remove the hand-maintained list. The structural fix —
