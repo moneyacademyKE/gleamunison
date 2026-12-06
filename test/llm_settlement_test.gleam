@@ -28,11 +28,3 @@ pub fn settlement_records_failure_after_release_test() {
   let assert Ok(Nil) = llm_settlement.failure("settle-fail")
   snapshot_json() |> string.contains("settle-fail") |> should.be_true
 }
-
-pub fn report_never_crashes_on_a_failed_settlement_test() {
-  // The middleware path holds a real completion it must not discard, so a
-  // bookkeeping error is reported to stderr and the call still returns.
-  llm_settlement.report(Ok(Nil)) |> should.equal(Nil)
-  llm_settlement.report(Error("llm budget: could not spend for p"))
-  |> should.equal(Nil)
-}

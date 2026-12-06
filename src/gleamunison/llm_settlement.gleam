@@ -5,7 +5,6 @@
 //// the slot once, then record the same success/failure sequence. Backend
 //// refusals are values, never assertions that crash a completed provider call.
 
-import gleam/io
 import gleam/result
 
 @external(erlang, "gleamunison_llm_budget", "release")
@@ -42,17 +41,6 @@ pub fn success(
 
 pub fn failure(provider: String) -> Result(Nil, String) {
   ffi_report_failure(provider) |> describe_error(provider, "report failure")
-}
-
-/// Reporting for callers that already hold a result they must not discard.
-/// A handler that returns a real completion cannot also return a bookkeeping
-/// error, so the failure goes to stderr: visible, never a crash, never a
-/// silently dropped value.
-pub fn report(outcome: Result(Nil, String)) -> Nil {
-  case outcome {
-    Ok(Nil) -> Nil
-    Error(message) -> io.println_error(message)
-  }
 }
 
 fn describe_error(
