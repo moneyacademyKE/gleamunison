@@ -2,6 +2,17 @@
 
 ---
 
+## What's New in v3.31.0 (2026-12-08)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Fixed
+
+- **metrics** — a telemetry failure is a value, never a raise (bk-325e) (`9707172`)
+- **llm-budget** — return refusals as values instead of raising (bk-a3a2) (`452098e`)
+
 ## What's New in v3.30.0 (2026-12-07)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
