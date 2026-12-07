@@ -138,15 +138,7 @@ fn doc_text(state: lsp_types.State, uri: String) -> String {
 fn position_of(
   params: Dict(String, Dynamic),
 ) -> Result(#(String, Int, Int), Nil) {
-  use doc_dyn <- result.try(dict.get(params, "textDocument"))
-  let uri_decoder = {
-    use uri <- decode.field("uri", decode.string)
-    decode.success(uri)
-  }
-  use uri <- result.try(case decode.run(doc_dyn, uri_decoder) {
-    Ok(u) -> Ok(u)
-    Error(_) -> Error(Nil)
-  })
+  use #(uri, _doc_dyn) <- result.try(lsp_types.text_document(params))
   use pos_dyn <- result.try(dict.get(params, "position"))
   let pos_decoder = {
     use line <- decode.field("line", decode.int)

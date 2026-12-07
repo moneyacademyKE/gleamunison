@@ -138,15 +138,7 @@ fn extract_doc(
   params: Dict(String, Dynamic),
   is_open: Bool,
 ) -> Result(DocSource, Nil) {
-  use doc_dyn <- result.try(dict.get(params, "textDocument"))
-  let doc_decoder = {
-    use uri <- decode.field("uri", decode.string)
-    decode.success(uri)
-  }
-  use uri <- result.try(case decode.run(doc_dyn, doc_decoder) {
-    Ok(u) -> Ok(u)
-    Error(_) -> Error(Nil)
-  })
+  use #(uri, doc_dyn) <- result.try(lsp_types.text_document(params))
   use text <- result.try(case is_open {
     True -> {
       let text_decoder = {

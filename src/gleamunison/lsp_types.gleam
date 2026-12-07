@@ -4,7 +4,9 @@
 
 import gleam/dict
 import gleam/dynamic.{type Dynamic}
+import gleam/dynamic/decode
 import gleam/option.{type Option}
+import gleam/result
 import gleamunison/json
 
 /// Server state: the open documents. Stateless services can't answer
@@ -28,6 +30,26 @@ pub type Message {
     method: String,
     params: dict.Dict(String, Dynamic),
   )
+}
+
+/// The textDocument reference and its uri — one protocol fact, one owner.
+/// Both the protocol core and the language features hand in the same
+/// params map and need the same two facts: the uri, and the raw object so
+/// a caller can decode further fields (document text) without a second
+/// lookup. A missing "textDocument" and a non-string uri both fail as Nil.
+pub fn text_document(
+  params: dict.Dict(String, Dynamic),
+) -> Result(#(String, Dynamic), Nil) {
+  use doc_dyn <- result.try(dict.get(params, "textDocument"))
+  let uri_decoder = {
+    use uri <- decode.field("uri", decode.string)
+    decode.success(uri)
+  }
+  use uri <- result.try(case decode.run(doc_dyn, uri_decoder) {
+    Ok(u) -> Ok(u)
+    Error(_) -> Error(Nil)
+  })
+  Ok(#(uri, doc_dyn))
 }
 
 pub fn respond(id: Dynamic, result: String) -> String {
