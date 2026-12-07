@@ -125,4 +125,40 @@
           (and (not (zero? exit))
                (str/includes? out "Unknown command")) result))
 
+;; bk-fsck: `fsck` audits the whole store, not just the ref some command
+;; happened to touch. Three claims, all process contracts rather than unit
+;; properties: it can say "intact" on a healthy store, it says "damaged" and
+;; exits non-zero when a blob fails its own hash, and it writes nothing while
+;; deciding either way.
+(let [store-file (first (filter #(str/ends-with? (str %) "store.dets")
+                                (fs/glob work ".gleamunison/*.dets")))
+      _ (check! "the fixture store exists" (some? store-file) {:work work})
+      healthy (cli "fsck")
+      before (digest store-file)]
+  (check! "fsck reports an intact store and exits zero"
+          (and (zero? (:exit healthy))
+               (str/includes? (:out healthy) "store: intact")) healthy)
+  (check! "fsck does not write to the store it audits"
+          (= (digest store-file) before) {:before before :after (digest store-file)})
+  ;; Break the store's promise for real: flip one byte inside a definition
+  ;; payload while leaving the address that names it untouched. The blob stays
+  ;; findable and stops hashing to its own name — the exact fault the audit
+  ;; exists to catch, and not something correct-but-untested code can detect
+  ;; without it actually happening.
+  (let [corrupter (str (fs/path work "corrupt_store_blob.escript"))
+        broken (str store-file ".corrupt")]
+    (fs/copy (str (fs/path repo "scripts" "corrupt_store_blob.escript")) corrupter)
+    (let [result @(process/process {:dir work :out :string :err :string :continue true}
+                                   "escript" corrupter (str store-file) broken)]
+      (check! "the corruption fixture corrupts a definition blob"
+              (and (zero? (:exit result))
+                   (str/includes? (:out result) "corrupted")) result))
+    (fs/move broken (str store-file) {:replace-existing true})
+    (let [damaged (cli "fsck")
+          said (str (:out damaged) (:err damaged))]
+      (check! "fsck reports damage and exits non-zero when a blob fails its hash"
+              (and (not (zero? (:exit damaged)))
+                   (str/includes? said "DAMAGED")
+                   (str/includes? said "content_hash_mismatch")) damaged))))
+
 (println (str @checks " CLI truth checks passed; workspace: " work))
