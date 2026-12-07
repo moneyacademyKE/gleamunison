@@ -2,6 +2,43 @@
 
 ---
 
+## What's New in v3.30.0 (2026-12-07)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Fixed
+
+- **release** — port the lock liveness probe off /proc (`cd2e443`)
+- a red gate must not hold the release lock (`964b4a0`)
+- order the release gates for a clone, not for this laptop (`c356e8f`)
+- git log format string lost its tab to the shell (`cde373c`)
+- invoke the release gates through bash, not by mode bit (`52bb4bf`)
+
+### Changed
+
+- **codec** — definition_codec owns the GUDEF envelope marker (bk-e940) (`5ee80a5`)
+- **cli** — one owner for the unexpected-argument refusal (`87e2540`)
+
+### Documentation
+
+- record the release automation, the rehearsals, and the residual risk (`a987572`)
+- write down the release playbook the cron runs (`eb371e8`)
+
+### Tests
+
+- **http** — bind an ephemeral port instead of pinning eleven literals (`5390c34`)
+
+### Housekeeping
+
+- fold the release lock into ship_release.clj (`6c71d78`)
+- ignore the release checksum file alongside the escript it describes (`e267a18`)
+
+### Other
+
+- Bump dependencies within declared ranges (`b205a6a`)
+
 ## What's New in v3.29.0 (2026-12-07)
 
 The store can now be audited as a whole. Until this release the runtime checked
