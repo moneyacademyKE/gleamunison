@@ -36,6 +36,7 @@
 (def args (set *command-line-args*))
 (def dry-run? (contains? args "--dry-run"))
 (def force? (contains? args "--force"))
+(def verbose? (contains? args "--verbose"))
 
 ;; A release lock, so an hourly cron cannot overlap itself. Two concurrent runs
 ;; would bump the same version twice and lose one changelog section. The lock
@@ -124,25 +125,34 @@
 
 (defn guard-something-to-ship! [tag]
   (when-not (or force? (shipped-change? tag))
-    (say (str "nothing to ship: no src/, test/, or gleam.toml changes since "
-              tag " — exiting 0 (idle tick, not a failure)"))
+    ;; Silence on an idle tick is the point: this runs hourly, and a cron that
+    ;; announces "nothing happened" every hour trains you to ignore it. Say
+    ;; nothing, exit 0, leave no trace — --verbose is for a human asking.
+    (when verbose?
+      (say (str "nothing to ship: no src/, test/, or gleam.toml changes since "
+                tag " — idle tick")))
     (System/exit 0)))
 
 ;; ---------------------------------------------------------------------------
 ;; Gates. The same suite that shipped v3.29.0, in the order CI runs it.
 ;;
-;; Shell scripts are invoked through `bash` on purpose: `scripts/test_artifact.sh`
-;; is committed mode 644, so a bare `scripts/test_artifact.sh` fails with
-;; "Permission denied" on any fresh clone. The rehearsal caught it; CI passes
-;; because it calls `bash` too. The gate table should not depend on mode bits.
+;; Order is load-bearing, twice over:
+;;  - `escript` builds the binary that `real-levels` and `artifact` then probe.
+;;    In the maintainer's checkout that binary already exists (it is gitignored),
+;;    so a wrong order passes there and fails on every fresh clone. The
+;;    rehearsal — which clones — put `real-levels` ahead of `escript` and died
+;;    on a missing file. Order the table for the clone, not for the laptop.
+;;  - Shell scripts go through `bash` on purpose: `scripts/test_artifact.sh` is
+;;    committed mode 644, so a bare invocation is "Permission denied" on a
+;;    fresh clone. A gate should not depend on mode bits.
 
 (def gates
   [["format"           "gleam format --check src test"]
    ["build"            "gleam build"]
+   ["escript"          "bash ./build_escript.sh"]
    ["tests"            "gleam test"]
    ["playbook"         "bb scripts/run_playbook_tests.clj"]
    ["real-levels"      "bb scripts/verify_real_levels.clj"]
-   ["escript"          "bash ./build_escript.sh"]
    ["artifact"         "bash scripts/test_artifact.sh"]
    ["release-contract" "bb scripts/test_release_contract.clj"]
    ["ci-contract"      "bb scripts/test_ci_contract.clj"]])
