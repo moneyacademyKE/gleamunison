@@ -2,15 +2,72 @@
 
 ---
 
-## Unreleased
+## What's New in v3.29.0 (2026-12-07)
+
+The store can now be audited as a whole. Until this release the runtime checked
+one promise — that the bytes under an address hash to that address — but only
+for the single ref a command happened to touch. `gleamunison fsck` checks every
+blob in the store at once, and says plainly whether the store holds together.
+
+### The store answers for itself
+
+- `fsck` re-verifies every blob against its own address, decodes the
+  definitions, walks the dependency graph from each branch's bindings through
+  name resolution, and reports damage, reachability, and orphans together. It
+  exits 1 on damage and is read-only by construction: it opens the store, never
+  writes to it, and a test asserts the store file is byte-identical after a
+  run.
+- The audit is a pure function over data (`store_report.analyse`), not a
+  filesystem walk. Blobs, absent refs, branch bindings, and the pointer set go
+  in; findings come out. That is what makes the reasoning testable without a
+  store on disk, and it is why the CLI layer above it is thin enough to read in
+  one sitting.
+- Reachability is measured over content, not over branch pointer cells.
+  Counting pointers as reachable would inflate every report by the number of
+  branches and make the orphan count meaningless. The tradeoff is stated rather
+  than hidden: a store with a dangling pointer but no orphaned content reads as
+  intact, because a missing branch name and a lost definition are different
+  faults.
+
+### A healthy store stops reading as damaged
+
+- The store is not a bag of definitions. Evidence records, branch heads,
+  namespace snapshots, and package manifests live there too, each with its own
+  envelope. The first version of the audit judged all of them with the
+  definition decoder and reported the real repo store as *42 corrupt blobs* —
+  a tool that cries wolf on a healthy store is worse than no tool, because it
+  teaches the reader to ignore it. Blobs are now classified by their own magic:
+  hash verification is universal, and only the decode step is kind-specific.
+  Orphan detection follows the same correction and asks about definitions only;
+  an evidence record whose subject is gone is stale, not orphaned code.
+- `fsck` was written against the real store before it was trusted, which is how
+  that false positive surfaced. The repo store now reports intact: 49 blobs,
+  6 definitions, 43 other.
+
+### The damage test breaks the store for real
+
+- `scripts/corrupt_store_blob.escript` flips one byte inside a definition
+  payload while leaving the address that names it untouched. The blob stays
+  findable and stops hashing to its own name — the exact fault the audit exists
+  to catch, and not something correct-but-untested code can detect without it
+  actually happening.
+- `cli-truth` now drives that fixture end to end through the shipped escript:
+  intact store exits 0, a corrupted one exits 1 and says `DAMAGED` with the
+  reason, and the store file is unchanged after the clean run. The gate was
+  proven to fail on the mistake it guards against — dropping the refusal path
+  turns it red — rather than being trusted because it passed.
+
+### Corrected claims
+
+- README said 874 tests; the suite is 887.
 
 ### Removed
 
 - The loader's LRU/soft-purge capacity guard and its FFI (bk-0eb6). Every
   production Loader is built per operation and discarded, so the eviction
   policy could never fire, and `code:soft_purge` does not free module-name
-  atoms. The walk-local compile/load memo stays; the 237 LoaderLimit
-  dogfood levels and their parser arm went with it.
+  atoms. The walk-local compile/load memo stays; the 237 LoaderLimit dogfood
+  levels and their parser arm went with it.
 
 ## What's New in v3.28.0 (2026-11-12)
 

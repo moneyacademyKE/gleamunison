@@ -48,6 +48,7 @@ Common commands:
 ./gleamunison_escript publish file.lisp
 ./gleamunison_escript run <content-ref> [args...] [--json]
 ./gleamunison_escript run <content-ref> --inspect
+./gleamunison_escript fsck [--store PATH]
 ./gleamunison_escript find <intent> [--load file.lisp] [--limit N]
 ./gleamunison_escript mcp 8099
 ./gleamunison_escript lsp
@@ -65,6 +66,11 @@ another directory and must be absolute when explicitly set.
 `unpublish` retracts a branch name and removes bytes only when branch and
 dependency rules permit. `purge <hash>` is a dry run until `--yes`; both avoid
 leaving dependent content or another live branch pointing at missing bytes.
+`fsck` is the read-only inverse of both: it re-verifies every blob in the store
+against its own address, decodes the definitions, walks the dependency graph
+from each branch's bindings, and names any intact definition nothing can reach.
+It exits 1 on damage and writes nothing. Run it after a `purge`, before a
+backup, or whenever a run fails for reasons the logs do not explain.
 Use `log content`, `log exec`, or `log all` to inspect the durable journals.
 
 ## 3. Surface language
