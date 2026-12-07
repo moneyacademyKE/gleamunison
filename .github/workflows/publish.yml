@@ -5,6 +5,12 @@ on:
     types: [published]
   workflow_dispatch:
 
+permissions:
+  # `gh release upload` is a write against the release. Without this the token
+  # is read-only and the upload step fails *after* the Hex package is already
+  # public — the worst ordering, since the package cannot be un-published.
+  contents: write
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -35,6 +41,33 @@ jobs:
       - run: bash scripts/test_artifact.sh
       - run: bb scripts/test_release_contract.clj
       - run: bb scripts/run_playbook_tests.clj
+      # The escript on the release page is now built by the same machine that
+      # proved it green, not by whoever cut the tag on their laptop. Until
+      # v3.29.0 the artifact and the tag had different provenance: the binary
+      # was the one thing on the release no gate had ever seen.
+      - name: Build release assets (escript + checksum)
+        run: |
+          set -euo pipefail
+          VERSION=$(./gleamunison_escript version)
+          TAG_VERSION=$(git describe --tags --abbrev=0 | sed 's/^v//')
+          if [ "$VERSION" != "$TAG_VERSION" ]; then
+            echo "escript reports $VERSION but the latest tag is v$TAG_VERSION" >&2
+            exit 1
+          fi
+          sha256sum gleamunison_escript | tee gleamunison_escript.sha256
+      - name: Attach assets to the release
+        # Before `gleam publish`, deliberately. Assets can be re-uploaded with
+        # --clobber; a published Hex version cannot be un-published. Doing the
+        # reversible side effect first keeps a failure re-runnable.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG=$(git describe --tags --abbrev=0)
+          gh release upload "$TAG" \
+            gleamunison_escript \
+            gleamunison_escript.sha256 \
+            --clobber
       - name: Publish to Hex.pm
         env:
           HEXPM_API_KEY: ${{ secrets.HEXPM_API_KEY }}

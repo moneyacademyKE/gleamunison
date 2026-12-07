@@ -45,5 +45,40 @@
 (check "publish-is-last-side-effect"
        (< (.indexOf publish-workflow "scripts/run_playbook_tests.clj")
           (.indexOf publish-workflow "gleam publish --yes")))
+
+;; --- Release assets must come from the machine that proved them ------------
+;; Until v3.29.0 the escript on the release page was built on the maintainer's
+;; laptop and uploaded by hand. CI published the Hex package but never the
+;; binary, so the tag and its artifact had different provenance: the artifact
+;; was the one thing on the release no gate had ever seen.
+(check "publish-attaches-escript-to-release"
+       (and (str/includes? publish-workflow "gh release upload")
+            (str/includes? publish-workflow "gleamunison_escript")))
+(check "publish-attaches-checksum-beside-escript"
+       (str/includes? publish-workflow "gleamunison_escript.sha256"))
+(check "publish-upload-is-idempotent"
+       ;; --clobber lets a re-run repair a release whose first upload failed.
+       ;; Without it the second attempt dies on "already exists" and the only
+       ;; recovery is deleting the asset by hand.
+       (str/includes? publish-workflow "--clobber"))
+(check "publish-has-contents-write-permission"
+       ;; gh release upload writes to the release. On a hardened repo the token
+       ;; is read-only, and the upload fails *after* Hex is already public.
+       (str/includes? publish-workflow "contents: write"))
+(check "publish-uploads-assets-before-hex"
+       ;; Assets can be re-uploaded; a published Hex version cannot be
+       ;; un-published. The reversible side effect goes first so a failure
+       ;; leaves a re-runnable release rather than a naked package.
+       (< (.indexOf publish-workflow "gh release upload")
+          (.indexOf publish-workflow "gleam publish --yes")))
+(check "publish-refuses-a-tag-artifact-mismatch"
+       ;; The escript embeds its version. If the tag and the binary disagree,
+       ;; the release page advertises a build nobody verified.
+       (and (str/includes? publish-workflow "gleamunison_escript version")
+            (str/includes? publish-workflow "escript reports")))
+(check "asset-detector-control-detects-a-present-string"
+       ;; Control: if str/includes? were broken, the asset checks above would
+       ;; all pass vacuously. This asserts the detector still detects.
+       (str/includes? publish-workflow "gleam publish --yes"))
 (println "ci-contract:" (count @failures) "failures")
 (when (seq @failures) (System/exit 1))
