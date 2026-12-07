@@ -105,7 +105,11 @@
     t))
 
 (defn commits-since [tag]
-  (->> (out (format "git log %s..HEAD --no-merges --pretty=format:%%h\t%%s" tag))
+  ;; %x09 is git's own tab escape. A literal \t here survives into the shell
+  ;; tokenizer as a bare `t`, which silently corrupts the format string and
+  ;; yields an empty changelog. The rehearsal caught exactly that: five commits
+  ;; in range, "0 commit(s) since v3.29.0".
+  (->> (out (format "git log %s..HEAD --no-merges --pretty=format:%%h%%x09%%s" tag))
        str/split-lines
        (remove str/blank?)
        vec))
