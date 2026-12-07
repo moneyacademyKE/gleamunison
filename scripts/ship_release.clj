@@ -126,6 +126,11 @@
 
 ;; ---------------------------------------------------------------------------
 ;; Gates. The same suite that shipped v3.29.0, in the order CI runs it.
+;;
+;; Shell scripts are invoked through `bash` on purpose: `scripts/test_artifact.sh`
+;; is committed mode 644, so a bare `scripts/test_artifact.sh` fails with
+;; "Permission denied" on any fresh clone. The rehearsal caught it; CI passes
+;; because it calls `bash` too. The gate table should not depend on mode bits.
 
 (def gates
   [["format"           "gleam format --check src test"]
@@ -133,8 +138,8 @@
    ["tests"            "gleam test"]
    ["playbook"         "bb scripts/run_playbook_tests.clj"]
    ["real-levels"      "bb scripts/verify_real_levels.clj"]
-   ["escript"          "./build_escript.sh"]
-   ["artifact"         "scripts/test_artifact.sh"]
+   ["escript"          "bash ./build_escript.sh"]
+   ["artifact"         "bash scripts/test_artifact.sh"]
    ["release-contract" "bb scripts/test_release_contract.clj"]
    ["ci-contract"      "bb scripts/test_ci_contract.clj"]])
 
