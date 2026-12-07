@@ -12,6 +12,7 @@ test_file.txt
 # command at all), so a fresh clone ran a 17-version-old binary and
 # scripts/test_artifact.sh failed against it before anything was built.
 gleamunison_escript
+gleamunison_escript.sha256
 
 # Web build artifacts
 website/node_modules/
