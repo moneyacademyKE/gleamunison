@@ -268,9 +268,10 @@ fn parse_args(
         [value, ..rest] ->
           case name {
             Some(_) ->
-              Error(#(
-                cli_result.refused,
-                "unpublish: unexpected argument '" <> value <> "'\n" <> usage(),
+              Error(cli_lifecycle.unexpected_argument_error(
+                "unpublish",
+                value,
+                usage(),
               ))
             None -> parse_args(rest, Some(value), tail)
           }

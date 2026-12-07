@@ -147,6 +147,26 @@ pub fn flag_missing_error(flag: String, usage: String) -> #(Int, String) {
   }
 }
 
+/// An argument a command's own parser does not recognise, as a full result
+/// pair: the refusal code plus the sentence and the command's usage() tail.
+/// It owns the spelling of "unexpected argument"; each command supplies its
+/// own name and usage, and every rendered byte stays what it was.
+///
+/// Sibling, deliberately not merged: unknown_argument/1 below renders the
+/// other wording, "unknown argument: <arg>", at four different sites. Two
+/// vocabularies for one concept is an open wording decision for moe; folding
+/// them here would change user-visible bytes on eight sites.
+pub fn unexpected_argument_error(
+  command: String,
+  arg: String,
+  usage: String,
+) -> #(Int, String) {
+  #(
+    cli_result.refused,
+    command <> ": unexpected argument '" <> arg <> "'\n" <> usage,
+  )
+}
+
 /// The one sentence that explains `--branch` semantics in a usage() tail.
 /// It names `default_branch`, so the wording and the value it describes
 /// cannot drift apart. cli_run appends its own newline at the call site;
@@ -160,6 +180,10 @@ pub fn branch_line() -> String {
 /// An argument the command does not recognise. The sentence only, not a
 /// #(Int, String): callers keep their own exit-code policy, and the four that
 /// render this disagree about it.
+///
+/// Sibling, deliberately not merged: unexpected_argument_error above renders
+/// "unexpected argument '<arg>'" at four other sites. Convergence is an open
+/// wording decision for moe, not a refactor.
 pub fn unknown_argument(arg: String) -> String {
   "unknown argument: " <> arg
 }

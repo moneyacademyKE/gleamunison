@@ -30,10 +30,7 @@ fn run(args: List(String)) -> Result(String, #(Int, String)) {
     ["--store", path] -> check(Some(path))
     ["--store"] -> Error(cli_lifecycle.flag_missing_error("--store", usage()))
     [extra, ..] ->
-      Error(#(
-        cli_result.refused,
-        "fsck: unexpected argument '" <> extra <> "'\n" <> usage(),
-      ))
+      Error(cli_lifecycle.unexpected_argument_error("fsck", extra, usage()))
   }
 }
 

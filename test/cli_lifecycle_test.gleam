@@ -285,3 +285,17 @@ pub fn the_flag_tail_leaves_other_arguments_to_the_caller_test() {
   cli_lifecycle.take_flag(["--peer", "host:9"], tail)
   |> should.equal(cli_lifecycle.NotTailFlag)
 }
+
+/// The refusal pair, byte for byte. Each command supplies its own name and
+/// usage() tail; the spelling of "unexpected argument" lives only in the owner.
+pub fn the_unexpected_argument_refusal_is_byte_stable_test() {
+  cli_lifecycle.unexpected_argument_error(
+    "purge",
+    "extra",
+    "usage: purge <hash>",
+  )
+  |> should.equal(#(
+    cli_result.refused,
+    "purge: unexpected argument 'extra'\nusage: purge <hash>",
+  ))
+}

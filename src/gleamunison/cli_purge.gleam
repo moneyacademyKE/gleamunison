@@ -296,9 +296,10 @@ fn parse_args(
         [value, ..rest] ->
           case hash {
             Some(_) ->
-              Error(#(
-                cli_result.refused,
-                "purge: unexpected argument '" <> value <> "'\n" <> usage(),
+              Error(cli_lifecycle.unexpected_argument_error(
+                "purge",
+                value,
+                usage(),
               ))
             None -> parse_args(rest, Some(value), confirmed, tail)
           }

@@ -154,10 +154,7 @@ fn parse_args(
       case value {
         "content" | "exec" | "all" -> parse_args(rest, value, count)
         _ ->
-          Error(#(
-            cli_result.refused,
-            "log: unexpected argument '" <> value <> "'\n" <> usage(),
-          ))
+          Error(cli_lifecycle.unexpected_argument_error("log", value, usage()))
       }
   }
 }
