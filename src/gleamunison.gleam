@@ -9,6 +9,7 @@ import gleamunison/cli_datalog
 import gleamunison/cli_evidence
 import gleamunison/cli_find
 import gleamunison/cli_fmt
+import gleamunison/cli_fsck
 import gleamunison/cli_llm
 import gleamunison/cli_log
 import gleamunison/cli_lsp
@@ -63,6 +64,7 @@ pub fn run(args: List(String)) -> Nil {
     ["test", ..rest] -> cli_test.command(rest)
     ["publish", ..rest] -> cli_publish.command(rest)
     ["unpublish", ..rest] -> cli_unpublish.command(rest)
+    ["fsck", ..rest] -> cli_fsck.command(rest)
     ["purge", ..rest] -> cli_purge.command(rest)
     ["evidence", ..rest] -> cli_result.finish(cli_evidence.command(rest))
     ["lsp", ..rest] -> cli_lsp.command(rest)
@@ -190,6 +192,9 @@ fn print_help() -> Nil {
     "  purge <hash> [--yes]   remove a definition and its exclusive deps",
   )
   io.println("  log [content|exec]     what the store has seen (--tail N)")
+  io.println(
+    "  fsck                   audit the whole store: damage, reachability, orphans",
+  )
   io.println("  evidence <hash>        list attestations for a content hash")
   io.println(
     "  evidence attest <hash> io <note...>   record a human attestation",
