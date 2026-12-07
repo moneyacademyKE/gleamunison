@@ -12,9 +12,9 @@ log_entry(Level, Message, Keys, Vals) when is_binary(Level), is_binary(Message) 
     %% Keyed on a monotonic integer, not the timestamp: two entries in the
     %% same millisecond must both survive, and ets:first is the oldest.
     Seq = erlang:unique_integer([positive, monotonic]),
-    TS = calendar:system_time_to_rfc3339(erlang:system_time(millisecond), [{unit, millisecond}, {offset, "Z"}]),
+    TS = gleamunison_time:now_rfc3339(),
     Context = maps:from_list(lists:zip(Keys, Vals)),
-    Entry = {Seq, list_to_binary(TS), Level, Message, Context},
+    Entry = {Seq, TS, Level, Message, Context},
     ets:insert(?ETS_TABLE, Entry),
     evict_oldest(),
     io:format("[~s] ~s: ~s~n", [Level, TS, Message]).

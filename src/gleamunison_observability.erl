@@ -7,7 +7,7 @@
 %% (gleamunison_trace redacts at capture); here we omit them entirely.
 
 export() ->
-    #{exported_at => timestamp(),
+    #{exported_at => gleamunison_time:now_rfc3339(),
       metrics => metrics_snapshot(),
       traces => traces_snapshot(),
       logs => logs_snapshot(),
@@ -16,10 +16,6 @@ export() ->
 
 export_json() ->
     iolist_to_binary(json:encode(export())).
-
-timestamp() ->
-    list_to_binary(calendar:system_time_to_rfc3339(
-        erlang:system_time(millisecond), [{unit, millisecond}, {offset, "Z"}])).
 
 metrics_snapshot() ->
     %% A failed read is unknown, not an empty registry: "could not read" and

@@ -13,6 +13,9 @@ fn observability_redaction_probe(mode: Int) -> Bool
 @external(erlang, "gleamunison_ffi_test", "saturation_limits_probe")
 fn saturation_limits_probe() -> Bool
 
+@external(erlang, "gleamunison_ffi_test", "timestamp_owner_probe")
+fn timestamp_owner_probe() -> Bool
+
 @external(erlang, "gleamunison_ffi_test", "mcp_active_unknown_probe")
 fn mcp_active_unknown_probe() -> Bool
 
@@ -49,6 +52,10 @@ pub fn export_reports_saturation_limits_test() {
 
 pub fn saturation_limits_match_owner_accessors_test() {
   saturation_limits_probe() |> should.be_true
+}
+
+pub fn timestamp_render_has_one_owner_test() {
+  timestamp_owner_probe() |> should.be_true
 }
 
 pub fn mcp_active_unreadable_surfaces_unknown_test() {

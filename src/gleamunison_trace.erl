@@ -14,11 +14,10 @@ capture_request(Method, Path, Headers) when is_binary(Method), is_binary(Path), 
     ensure_table(),
     Seq = erlang:unique_integer([positive, monotonic]),
     Id = integer_to_binary(Seq),
-    TS = calendar:system_time_to_rfc3339(erlang:system_time(millisecond), [{unit, millisecond}, {offset, "Z"}]),
-    BinTS = list_to_binary(TS),
+    TS = gleamunison_time:now_rfc3339(),
     %% Headers are redacted at capture time: the redaction boundary is the
     %% write, so no reader (route, export, SSE) can ever leak a credential.
-    Entry = {BinTS, Id, Method, Path, redact_headers(Headers)},
+    Entry = {TS, Id, Method, Path, redact_headers(Headers)},
     ets:insert(?TRACE_TABLE, {Seq, Entry}),
     evict_oldest(),
     notify_sse_trace(Id, Method, Path),

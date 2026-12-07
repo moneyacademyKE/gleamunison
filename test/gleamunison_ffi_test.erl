@@ -1,6 +1,7 @@
 -module(gleamunison_ffi_test).
 -export([test_storage_owner_survives/0, test_effects_runtime/0, test_ffi_io_coverage/0,
-         saturation_limits_probe/0, mcp_active_unknown_probe/0]).
+         saturation_limits_probe/0, mcp_active_unknown_probe/0,
+         timestamp_owner_probe/0]).
 -export([start_echo_server/0, start_slow_server/0]).
 -export([start_http_server/1, stop_http_server/0, http_get/2, http_post/3, http_post_auth/4,
          http_post_auth_length/5, set_http_token/1,
@@ -601,6 +602,36 @@ wait_for_metrics_pid(Old, N) ->
         Old -> timer:sleep(10), wait_for_metrics_pid(Old, N - 1);
         New -> New
     end.
+
+%% One timestamp owner, three consumers, identical bytes. Proves the RFC3339
+%% shape the three sites emitted before gleamunison_time existed, that ~s
+%% renders a binary exactly as it rendered the old list, and that every
+%% consumer stores/emits a binary of that shape.
+timestamp_owner_probe() ->
+    TS = gleamunison_time:now_rfc3339(),
+    Shape = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$",
+    IsShape = fun(B) when is_binary(B) ->
+                      re:run(B, Shape, [{capture, none}]) =:= match;
+                 (_) -> false
+              end,
+    %% ~s accepts chardata: the binary and its list form must render the
+    %% same bytes, or the log line changed shape.
+    Fmt = fun(T) -> iolist_to_binary(
+                      io_lib:format("[~s] ~s: ~s~n", [<<"INFO">>, T, <<"ts-probe">>])) end,
+    FmtSame = Fmt(TS) =:= Fmt(binary_to_list(TS)),
+    %% The log entry stores the timestamp in slot 2.
+    gleamunison_log:log_entry(<<"INFO">>, <<"ts-probe">>, [], []),
+    [{_Seq, LogTS, _Lvl, _Msg, _Ctx} | _] = gleamunison_log:recent(1),
+    %% The trace entry stores it in slot 1.
+    {ok, Id} = gleamunison_trace:capture_request(<<"GET">>, <<"/ts-probe">>, []),
+    {ok, {TraceTS, _, _, _, _}} = gleamunison_trace:get_trace(Id),
+    %% The export carries it as exported_at; read it out of the emitted JSON
+    %% rather than widening the module's public surface for a test.
+    ExportJson = gleamunison_observability:export_json(),
+    {match, [ExpTS]} = re:run(ExportJson, "\"exported_at\":\"([^\"]+)\"",
+                              [{capture, [1], binary}]),
+    IsShape(TS) andalso FmtSame andalso IsShape(LogTS)
+        andalso IsShape(TraceTS) andalso IsShape(ExpTS).
 
 %% Probe the observability export: 1 = json shape, 2 = redaction.
 observability_probe(1) ->
