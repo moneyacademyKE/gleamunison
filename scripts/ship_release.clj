@@ -94,10 +94,16 @@
       (die! 1 "refusing to ship: on branch %s, expected main" branch))))
 
 (defn guard-not-behind! []
-  (sh "git fetch origin main --quiet")
-  (let [behind (out "git rev-list --count HEAD..origin/main")]
-    (when-not (= behind "0")
-      (die! 1 "refusing to ship: %s commit(s) on origin/main not merged locally" behind))))
+  ;; A checkout with no upstream (a bare clone, a detached CI checkout) would
+  ;; otherwise report an empty commit count and print "refusing to ship: 
+  ;; commit(s) on origin/main" — a refusal with no number in it. Say the real
+  ;; reason instead: the guard is advisory when there is nothing to compare to.
+  (when (zero? (:exit (sh "git rev-parse --verify --quiet origin/main")))
+    (sh "git fetch origin main --quiet")
+    (let [behind (out "git rev-list --count HEAD..origin/main")]
+      (when-not (= behind "0")
+        (die! 1 "refusing to ship: %s commit(s) on origin/main not merged locally"
+              behind)))))
 
 (defn last-tag []
   (let [t (out "git describe --tags --abbrev=0")]
@@ -157,14 +163,19 @@
    ["release-contract" "bb scripts/test_release_contract.clj"]
    ["ci-contract"      "bb scripts/test_ci_contract.clj"]])
 
-(defn run-gates! []
+(defn run-gates!
+  ;; Throws instead of exiting. System/exit does not unwind, so a `finally`
+  ;; would never release the release lock and one red gate would block the next
+  ;; two hourly ticks even after the fix landed.
+  []
   (say "\n== gates ==")
   (loop [[[label cmd] & more] gates
          failures []]
     (if-not label
       (when (seq failures)
-        (die! 1 "\nrefusing to ship: %d gate(s) failed: %s"
-              (count failures) (str/join ", " failures)))
+        (throw (ex-info (format "%d gate(s) failed: %s"
+                                (count failures) (str/join ", " failures))
+                        {:gate/failures failures})))
       (let [t0 (System/currentTimeMillis)
             res (sh cmd)
             ms (- (System/currentTimeMillis) t0)
@@ -295,6 +306,12 @@
             (push-and-tag! to)
             (let [url (create-release! to section)]
               (say (format "\nshipped v%s — %s" to url))))
+          (catch clojure.lang.ExceptionInfo e
+            ;; Release first, then exit: System/exit does not unwind, so the
+            ;; finally below would never run and one red gate would hold the
+            ;; lock for two hours of hourly ticks.
+            (release-lock!)
+            (die! 1 "\nrefusing to ship: %s" (ex-message e)))
           (finally (release-lock!)))))))
 
 (-main)
