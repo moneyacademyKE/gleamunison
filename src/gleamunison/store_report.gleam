@@ -47,11 +47,8 @@ pub type BlobKind {
   OtherBlob
 }
 
-/// The definition envelope's magic, as written by `definition_codec`.
-const definition_magic = "GUDEF"
-
 fn kind_of(content: BitArray) -> BlobKind {
-  case bit_array.starts_with(content, bit_array.from_string(definition_magic)) {
+  case definition_codec.is_definition(content) {
     True -> DefinitionBlob
     False -> OtherBlob
   }

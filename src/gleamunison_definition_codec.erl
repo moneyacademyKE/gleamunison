@@ -1,13 +1,18 @@
 -module(gleamunison_definition_codec).
--export([encode/1, decode/1, version/0]).
+-export([encode/1, decode/1, version/0, magic/0]).
 
 version() -> 1.
+
+%% The envelope marker is a wire constant. Every reader classifies a blob by
+%% it, so it has exactly one spelling: this one.
+magic() -> <<"GUDEF">>.
 
 %% Wire bytes are recoverable data, not identity. Identity is recomputed by
 %% codebase:hash_of_definition after decoding this bounded, versioned envelope.
 encode(Definition) ->
     Encoded = term_to_binary(canonical(Definition), [{minor_version, 2}]),
-    <<"GUDEF", 1, Encoded/binary>>.
+    Magic = magic(),
+    <<Magic/binary, 1, Encoded/binary>>.
 
 %% Spans are not identity; requirement rows are sets. Canonical wire data
 %% must agree so those differences cannot create a second payload per ref.

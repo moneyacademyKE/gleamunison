@@ -76,9 +76,9 @@ pub fn read(
               Ok(dict.insert(acc, ref, dependencies))
             }
             Error(_) ->
-              case bytes {
-                <<"GUDEF":utf8, _:bits>> -> Error(CorruptDefinition(ref))
-                _ -> Ok(acc)
+              case definition_codec.is_definition(bytes) {
+                True -> Error(CorruptDefinition(ref))
+                False -> Ok(acc)
               }
           }
         }

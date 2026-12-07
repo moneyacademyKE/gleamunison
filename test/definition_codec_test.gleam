@@ -21,6 +21,14 @@ fn assert_definition(def: ast.Definition) {
   |> should.equal(Ok(Nil))
 }
 
+/// The marker has one owner, so a blob the codec writes is one it classifies.
+pub fn encoded_bytes_start_with_the_owner_magic_test() {
+  let bytes = codec.encode(ast.TermDef(ast.Int(1), ast.Builtin(ast.IntType)))
+  should.be_true(bit_array.starts_with(bytes, codec.magic()))
+  should.equal(codec.is_definition(bytes), True)
+  should.equal(codec.is_definition(bit_array.from_string("nope")), False)
+}
+
 pub fn every_term_shape_roundtrips_test() {
   let ref = Ref(hash_bytes(<<"definition reference">>))
   let body = ast.Int(42)
