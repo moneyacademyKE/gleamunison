@@ -77,6 +77,13 @@ jobs:
         # filesystem. A workflow edit that breaks the contract now fails here.
         run: bb scripts/test_ci_contract.clj
 
+      - name: Release lock liveness
+        # The lock's whole job is answering "is the holder still alive?". The
+        # shipped version probed /proc, which does not exist on macOS, so every
+        # lock looked dead on the machine that runs the cron. This test fakes
+        # the probe out and fails if the answer changes.
+        run: bb scripts/test_release_lock.clj
+
   # The artifact is built before this job, so the real stdio pump is
   # exercised against the same BEAMs CI packages. The lsp-stdio probe runs
   # immediately after the diff gate above.

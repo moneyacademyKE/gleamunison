@@ -125,8 +125,28 @@ scheduled release:
    releasing. Proved by rehearse-red: `exit=1`, lock left behind: **no**, tags
    created: **0**, and the refusal named all eight gates.
 
+5. **The lock's liveness probe read `/proc`.** `acquire-lock!` asked whether the
+   holder pid was alive by checking `/proc/<pid>` — a Linux filesystem that does
+   not exist on macOS, where the cron actually runs. The probe therefore
+   answered "not alive" for *every* pid, including a live one, and the only
+   thing preventing a trampled run was the two-hour age window. A crash during
+   a slow gate blocked the next two hourly ticks even though the process was
+   provably gone; a genuinely concurrent run was caught by elapsed time rather
+   than by liveness. The probe is now `ProcessHandle/of(pid).isAlive`, and the
+   decision moved into `scripts/release_lock.clj` as a pure function with an
+   injectable oracle. `scripts/test_release_lock.clj` is 18 checks, and it was
+   proved red on the old probe before being trusted: swapping `ProcessHandle`
+   back to the `/proc` check turns "dead pid, fresh lock" green when it must be
+   red.
+
 Plus one legibility fix: a checkout with no upstream reported an empty
 behind-count and refused to ship with a blank number in the sentence.
+
+Plus two guards that close the irreversible-window risks named below:
+`guard-gh-ready!` runs `gh auth status` *before* the version bump, so an expired
+token costs nothing instead of leaving a pushed tag with no release; and
+`guard-tag-unused!` asks origin whether `v<next>` already exists and refuses
+rather than re-tagging a spent version number.
 
 ## 5. Rehearsal receipts
 
@@ -149,19 +169,29 @@ green on `964b4a0` and on the commit before it. The script itself reports
 *"nothing to ship"* here, correctly: the last four commits touch `scripts/` and
 `docs/`, not `src/`, `test/` or `gleam.toml`.
 
+**Real cron tick** — the first tick that actually fired (after the lock fix,
+against a tree left dirty by that very work) exited 1 and said so:
+`gleamunison-release failed (exit 1): ship_release: /Users/moe/gleamunison`.
+That is `guard-tree-clean!` doing its job on an uncommitted working copy, not a
+lock fault — and it is the first evidence that the schedule reaches the script
+at all, and that a refusal surfaces in the chat instead of vanishing.
+
 ## 6. Residual risk, stated plainly
 
 - **The first real scheduled ship is still unproven.** Every path has been
   rehearsed against a clone, but no cron tick has yet produced a genuine
-  `v3.30.0` on GitHub and Hex. The first hour with a `src/` change is the real
-  test.
-- **`gh` in the cron uses ambient auth.** The script shells out to `gh release
-  create` and relies on the local `gh` token. If that token expires, the script
-  fails at the last step — *after* the tag is pushed. The tag would then exist
-  without a release, which is recoverable by hand but ugly. A pre-flight
-  `gh auth status` check is the obvious next hardening.
-- **Tag pushed before release created.** Same window, same shape. `--dry-run`
-  does not exercise it.
+  `v3.30.0` on GitHub and Hex. The first hour with a `src/` change and a clean
+  tree is the real test.
+- **`gh` auth is now checked up front, but the token can still expire between
+  the check and the release call.** `guard-gh-ready!` narrows the window from
+  "minutes and a pushed tag" to "seconds", it does not close it. `--dry-run`
+  does not exercise the real call at all.
+- **Tag pushed before release created.** The window is real but now guarded on
+  both sides: the tag is refused if origin already has it, and `gh` is
+  confirmed authenticated before anything irreversible happens. A failure
+  between `git push origin v<x>` and `gh release create` still leaves a tag
+  without a release — recoverable by hand, and it must be recovered by hand
+  because the tag is already public.
 - **`--force` can spend a version number on nothing.** It exists for the case
   where you want a release for a docs-only change; it is not wired into the cron.
 - **Hex publish failures are invisible to the script.** `gleam publish` happens
@@ -175,5 +205,8 @@ green on `964b4a0` and on the commit before it. The script itself reports
 | `.github/workflows/publish.yml` | builds + attaches escript and checksum, `contents: write`, tag from event |
 | `scripts/test_ci_contract.clj` | six new checks incl. a control assertion |
 | `scripts/ship_release.clj` | new — the release playbook as an executable |
+| `scripts/release_lock.clj` | new — pure lock decision, portable liveness probe |
+| `scripts/test_release_lock.clj` | new — 18 checks, red on the `/proc` probe |
+| `.github/workflows/test.yml` | runs the lock test in `release-gates` |
 | `docs/operations/releasing.md` | new — guards, gate order, lock semantics, refusals |
 | `~/theseus/state/schedules.edn` | `gleamunison-release`, hourly, command lane |

@@ -29,7 +29,8 @@
 
 (require '[babashka.fs :as fs]
          '[babashka.process :as p]
-         '[clojure.string :as str])
+         '[clojure.string :as str]
+         '[release-lock :as lock])
 
 (def repo (-> *file* fs/absolutize fs/parent fs/parent str))
 
@@ -41,8 +42,16 @@
 ;; A release lock, so an hourly cron cannot overlap itself. Two concurrent runs
 ;; would bump the same version twice and lose one changelog section. The lock
 ;; lives in .git/ (never committable) and records PID + start time, so a stale
-;; lock is legible instead of mysterious. Past two hours the holder is presumed
-;; dead — a release takes minutes — so a crashed run cannot wedge the cron.
+;; lock is legible instead of mysterious.
+;;
+;; Deciding whether the holder is *still alive* is the whole job, and it used to
+;; be wrong: the probe read /proc, which does not exist on macOS, so on the
+;; machine that actually runs the cron every lock looked dead and only the
+;; two-hour timestamp kept a killed run from being trampled. Worse in the other
+;; direction — the comment claimed a recent timestamp was "the best liveness
+;; evidence available" when ProcessHandle answers the question portably. The
+;; decision now lives in scripts/release_lock.clj, where it is a pure function
+;; with a test that fails when the probe is faked out.
 (def lock-file (str repo "/.git/ship_release.lock"))
 
 (defn say [& xs] (println (apply str xs)))
@@ -59,21 +68,10 @@
 (defn out [cmd] (str/trim (:out (sh cmd))))
 
 (defn acquire-lock! []
-  (when (fs/exists? lock-file)
-    (let [holder (try (str/trim (slurp lock-file)) (catch Exception _ ""))
-          pid (parse-long (or (first (str/split holder #"\s+")) ""))
-          age-hours (try
-                      (let [ts (second (str/split holder #"\s+" 2))]
-                        (/ (.until (java.time.Instant/parse ts)
-                                   java.time.Instant/now
-                                   java.time.temporal.ChronoUnit/MINUTES)
-                           60.0))
-                      (catch Exception _ 0.0))
-          ;; /proc only exists on Linux; elsewhere a recent timestamp is the
-          ;; best liveness evidence available.
-          live? (and pid (fs/exists? (fs/path "/proc" (str pid))))]
-      (when (or live? (< age-hours 2.0))
-        (die! 1 "refusing to ship: another release holds %s (%s)" lock-file holder))))
+  (let [holder (try (str/trim (slurp lock-file)) (catch Exception _ ""))
+        {:keys [status]} (lock/status holder)]
+    (when (= :held status)
+      (die! 1 "refusing to ship: another release holds %s (%s)" lock-file holder)))
   (spit lock-file (format "%d %s" (.pid (java.lang.ProcessHandle/current))
                           (java.time.Instant/now))))
 
@@ -161,7 +159,8 @@
    ["real-levels"      "bb scripts/verify_real_levels.clj"]
    ["artifact"         "bash scripts/test_artifact.sh"]
    ["release-contract" "bb scripts/test_release_contract.clj"]
-   ["ci-contract"      "bb scripts/test_ci_contract.clj"]])
+   ["ci-contract"      "bb scripts/test_ci_contract.clj"]
+   ["release-lock"     "bb scripts/test_release_lock.clj"]])
 
 (defn run-gates!
   ;; Throws instead of exiting. System/exit does not unwind, so a `finally`
@@ -270,6 +269,73 @@
     (say "  ok  release published — publish.yml now builds and attaches the escript")
     (out (format "gh release view v%s --json url --jq .url" version))))
 
+(defn guard-gh-ready!
+  []
+  ;; `gh` uses ambient auth. Without this guard an expired token surfaces at
+  ;; the very last step — after the tag is pushed — leaving a tag with no
+  ;; release and a half-shipped version number that cannot be unpublished.
+  ;; Failing here costs nothing; failing there costs a version.
+  (let [res (sh "gh auth status")]
+    (when-not (zero? (:exit res))
+      (die! 1 "refusing to ship: gh is not authenticated\n%s%s" (:out res) (:err res)))))
+
+(defn guard-tag-unused! [tag]
+  ;; A leftover tag from a previous run means this version number is spent.
+  ;; Re-tagging would move a published tag; refusing is the only safe answer.
+  (let [res (sh (format "git ls-remote --exit-code --tags origin refs/tags/v%s" tag))]
+    (when (zero? (:exit res))
+      (die! 1 "refusing to ship: tag v%s already exists on origin" tag))))
+
+(defn publish-run
+  ;; Ask gh for one line of plain text, not JSON. Parsing JSON with the EDN
+  ;; reader throws on the first `:`, and a catch-all around it would turn "I
+  ;; cannot read the answer" into "there is no answer" — the silent-lie shape
+  ;; this whole script exists to avoid.
+  [version]
+  (let [res (sh (format (str "gh run list --workflow publish.yml --limit 20 "
+                            "--json headBranch,status,conclusion,url "
+                            "--jq '[.[] | select(.headBranch == \"v%s\")] | .[0] "
+                            "| \"\\(.status) \\(.conclusion) \\(.url)\"'")
+                       version))
+        line (str/trim (:out res))]
+    (when-not (or (zero? (:exit res)) (str/blank? line))
+      {:unreadable (str (:out res) (:err res))})
+    (when (and (zero? (:exit res)) (not (str/blank? line)) (not= line "null null null"))
+      (let [[status conclusion url] (str/split line #" " 3)]
+        {:status status :conclusion conclusion :url url}))))
+
+(defn watch-publish! [version]
+  ;; `gleam publish` happens in CI off the release event, so a Hex failure is
+  ;; invisible to this script unless we go and look. Bounded and non-fatal: a
+  ;; slow runner must not fail a release that already shipped, but silence
+  ;; would let a broken Hex publish sit unnoticed until someone tried to
+  ;; depend on the version.
+  (say "\n== publish.yml ==")
+  (loop [n 0]
+    (let [run (publish-run version)]
+      (cond
+        (:unreadable run)
+        (do (say (format "  ?    could not read publish status — check: gh run list --workflow publish.yml\n%s"
+                         (:unreadable run)))
+            :unknown)
+
+        (nil? run)
+        (do (say "  ?    no publish run for this tag yet — check: gh run list --workflow publish.yml")
+            :unknown)
+
+        (= "completed" (:status run))
+        (do (if (= "success" (:conclusion run))
+              (say "  ok   publish succeeded — Hex package + release assets")
+              (say (format "  FAIL publish concluded %s — %s" (:conclusion run) (:url run))))
+            (:conclusion run))
+
+        (>= n 8)
+        (do (say (format "  ..   publish still %s — %s" (:status run) (:url run)))
+            :pending)
+
+        :else
+        (do (Thread/sleep 15000) (recur (inc n)))))))
+
 ;; ---------------------------------------------------------------------------
 
 (defn -main []
@@ -281,12 +347,14 @@
   (guard-tree-clean!)
   (guard-on-main!)
   (guard-not-behind!)
+  (guard-gh-ready!)
 
   (let [tag (last-tag)
         from (current-version)
         to (next-minor from)
         commits (commits-since tag)]
     (guard-something-to-ship! tag)
+    (guard-tag-unused! to)
     (say (format "  %d commit(s) since %s; %s -> %s" (count commits) tag from to))
 
     (if dry-run?
@@ -305,7 +373,8 @@
             (prepend-changelog! section)
             (push-and-tag! to)
             (let [url (create-release! to section)]
-              (say (format "\nshipped v%s — %s" to url))))
+              (say (format "\nshipped v%s — %s" to url))
+              (watch-publish! to)))
           (catch clojure.lang.ExceptionInfo e
             ;; Release first, then exit: System/exit does not unwind, so the
             ;; finally below would never run and one red gate would hold the
