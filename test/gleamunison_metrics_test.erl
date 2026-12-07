@@ -1,6 +1,7 @@
 -module(gleamunison_metrics_test).
 -export([histogram_entries/0, counter_survives_creator/0, registry_is_bounded/0,
-         counter_accumulates/0, supervisor_recovers_owner/0]).
+         counter_accumulates/0, supervisor_recovers_owner/0,
+         dead_backend_degrades_probe/0]).
 
 histogram_entries() ->
     Name = <<"readiness-test.histogram">>,
@@ -54,3 +55,31 @@ registry_is_bounded() ->
     Keys = lists:usort([{element(1, Key), element(2, Key)} || {Key, _} <- Entries]),
     length(Keys) =< 256 andalso
         lists:all(fun({_Kind, Name}) -> byte_size(Name) > 0 andalso byte_size(Name) =< 128 end, Keys).
+
+%% The metrics boundary may not raise: Bankai reads list_metrics/0 with no
+%% catch of its own. A vanished server is an empty answer, and a dropped
+%% measurement is a no-op, so the read path survives a dead telemetry backend.
+dead_backend_degrades_probe() ->
+    _ = gleamunison_metrics:list_metrics(),
+    Server = whereis(gleamunison_metrics),
+    case Server of
+        undefined -> ok;
+        _ -> unregister(gleamunison_metrics)
+    end,
+    Stand = spawn(fun() -> receive _ -> exit(backend_dead) end end),
+    true = register(gleamunison_metrics, Stand),
+    try
+        Rows = gleamunison_metrics:list_metrics(),
+        nil = gleamunison_metrics:counter(<<"probe_dead_backend">>, 1),
+        {is_list(Rows), length(Rows)}
+    after
+        try unregister(gleamunison_metrics) catch _:_ -> ok end,
+        case Server of
+            undefined -> ok;
+            Pid when is_pid(Pid) ->
+                case is_process_alive(Pid) of
+                    true -> register(gleamunison_metrics, Pid), ok;
+                    false -> ok
+                end
+        end
+    end.

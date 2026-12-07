@@ -35,3 +35,12 @@ pub fn supervised_metrics_owner_restarts_test() {
 pub fn metric_cardinality_and_names_are_bounded_test() {
   registry_is_bounded() |> should.be_true
 }
+
+@external(erlang, "gleamunison_metrics_test", "dead_backend_degrades_probe")
+fn dead_backend_degrades_probe() -> #(Bool, Int)
+
+/// Bankai reads list_metrics/0 with no catch of its own, so a dead telemetry
+/// backend must answer with an empty list, not raise into the consumer.
+pub fn dead_backend_is_an_empty_answer_test() {
+  let assert #(True, 0) = dead_backend_degrades_probe()
+}

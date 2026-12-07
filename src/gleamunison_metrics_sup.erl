@@ -10,7 +10,9 @@ ensure_started() ->
             case supervisor:start_link({local, ?MODULE}, ?MODULE, []) of
                 {ok, Pid} -> unlink(Pid), ok;
                 {error, {already_started, _}} -> ok;
-                {error, Reason} -> error({metrics_start_failed, Reason})
+                %% A failed telemetry bootstrap is a value: the read path has a
+                %% cross-repo consumer that cannot catch (bankai_metrics_ffi.erl).
+                {error, Reason} -> {error, Reason}
             end;
         _ -> ok
     end.

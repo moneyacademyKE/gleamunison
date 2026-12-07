@@ -13,21 +13,36 @@ gauge(Name, Value) when is_number(Value) -> record(gauge, Name, Value).
 histogram(Name, Value) when is_number(Value) -> record(histogram, Name, Value).
 
 record(Kind, Name, Value) when is_binary(Name), byte_size(Name) > 0, byte_size(Name) =< 128 ->
-    ok = gleamunison_metrics_sup:ensure_started(),
-    case gen_server:call(?MODULE, {record, Kind, Name, Value}, 1000) of
+    case gleamunison_metrics_sup:ensure_started() of
         ok ->
-            %% Fixed event names: values and labels are measurements/metadata,
-            %% never fresh event identifiers on every observation.
-            try telemetry:execute([gleamunison, Kind], #{value => Value}, #{name => Name})
-            catch _:_ -> ok end;
-        dropped -> ok
+            case call({record, Kind, Name, Value}, dropped) of
+                ok ->
+                    %% Fixed event names: values and labels are measurements/metadata,
+                    %% never fresh event identifiers on every observation.
+                    try telemetry:execute([gleamunison, Kind], #{value => Value}, #{name => Name})
+                    catch _:_ -> ok end;
+                dropped -> ok
+            end;
+        {error, _} -> ok
     end,
     nil;
 record(_, _, _) -> nil.
 
 list_metrics() ->
-    ok = gleamunison_metrics_sup:ensure_started(),
-    gen_server:call(?MODULE, list, 1000).
+    case gleamunison_metrics_sup:ensure_started() of
+        ok -> call(list, []);
+        %% Bankai's metrics view reads this with no catch of its own
+        %% (bankai/src/bankai_metrics_ffi.erl), so a dead telemetry path is an
+        %% empty answer, never a raise into the consumer. The reply shape is a
+        %% list of {Key, Value} pairs (maps:to_list), so the empty answer is [].
+        {error, _} -> []
+    end.
+
+%% Telemetry may not raise: a boot failure or a vanished server is a value.
+call(Request, Fallback) ->
+    try gen_server:call(?MODULE, Request, 1000)
+    catch exit:_ -> Fallback
+    end.
 
 %% State: series => #{{Kind, Name} => Cursor} (one entry per admitted
 %% series; the cursor is the histogram ring position, 0 for counters and
