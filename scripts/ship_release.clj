@@ -1,28 +1,34 @@
 #!/usr/bin/env bb
 ;; Ship a minor release, unattended.
 ;;
-;; This is the release playbook that shipped v3.29.0, written down as code so
-;; it can run on a schedule instead of in a chat window. The order is the whole
-;; point: every gate runs *before* the version bump, so a red gate leaves the
-;; tree exactly as it was found. The irreversible side effects (tag, push, Hex
-;; publish) come last and in ascending order of undoability.
+;; This is the release playbook that shipped v3.29.0, written down as code so it
+;; can run on a schedule instead of in a chat window. The order is the point:
+;;
+;;   guards -> gates -> bump -> changelog -> commit -> tag -> push -> release
+;;
+;; Every step before "commit" is reversible. The irreversible tail only runs
+;; once every gate is green, and each irreversible command is followed by an
+;; exit-code check that stops the run dead rather than continuing into a
+;; half-published state.
+;;
+;; Design notes worth arguing about:
+;;
+;; - "Nothing to ship" is exit 0, not an error. A cron that treats an idle tick
+;;   as a failure trains you to ignore its output, which is how real failures
+;;   get missed. Nothing to ship is the normal case for an hourly tick.
+;; - The changelog is generated from the commits in the release range, so it
+;;   cannot claim work that is not in the tree.
+;; - Hex publishing is left to .github/workflows/publish.yml, which fires on
+;;   `release: published`. That means the published package and the attached
+;;   escript come from CI, not from whatever laptop ran this script.
 ;;
 ;; Usage:
-;;   bb scripts/ship_release.clj --dry-run     # report, change nothing
-;;   bb scripts/ship_release.clj               # ship if there is something to ship
-;;   bb scripts/ship_release.clj --force       # ship even with no new commits
-;;   bb scripts/ship_release.clj --no-publish  # tag + release, skip Hex
-;;
-;; Exit codes:
-;;   0  shipped, or nothing to ship (both are success for a cron)
-;;   1  a gate failed or a guard refused — nothing was changed
-;;   2  bad usage
-;;
-;; Design note: "nothing to ship" is exit 0 on purpose. A cron that treats
-;; idleness as failure trains its reader to ignore it.
+;;   bb scripts/ship_release.clj                ship it
+;;   bb scripts/ship_release.clj --dry-run      print the plan, change nothing
+;;   bb scripts/ship_release.clj --force        ship even with no src/test changes
 
-(require '[babashka.process :as p]
-         '[babashka.fs :as fs]
+(require '[babashka.fs :as fs]
+         '[babashka.process :as p]
          '[clojure.string :as str])
 
 (def repo (-> *file* fs/absolutize fs/parent fs/parent str))
@@ -30,8 +36,12 @@
 (def args (set *command-line-args*))
 (def dry-run? (contains? args "--dry-run"))
 (def force? (contains? args "--force"))
-(def publish? (not (contains? args "--no-publish")))
 
+;; A release lock, so an hourly cron cannot overlap itself. Two concurrent runs
+;; would bump the same version twice and lose one changelog section. The lock
+;; lives in .git/ (never committable) and records PID + start time, so a stale
+;; lock is legible instead of mysterious. Past two hours the holder is presumed
+;; dead — a release takes minutes — so a crashed run cannot wedge the cron.
 (def lock-file (str repo "/.git/ship_release.lock"))
 
 (defn say [& xs] (println (apply str xs)))
@@ -45,9 +55,28 @@
   [cmd]
   (p/shell {:dir repo :out :string :err :string :continue true} cmd))
 
-(defn ok? [cmd] (zero? (:exit (sh cmd))))
-
 (defn out [cmd] (str/trim (:out (sh cmd))))
+
+(defn acquire-lock! []
+  (when (fs/exists? lock-file)
+    (let [holder (try (str/trim (slurp lock-file)) (catch Exception _ ""))
+          pid (parse-long (or (first (str/split holder #"\s+")) ""))
+          age-hours (try
+                      (let [ts (second (str/split holder #"\s+" 2))]
+                        (/ (.until (java.time.Instant/parse ts)
+                                   java.time.Instant/now
+                                   java.time.temporal.ChronoUnit/MINUTES)
+                           60.0))
+                      (catch Exception _ 0.0))
+          ;; /proc only exists on Linux; elsewhere a recent timestamp is the
+          ;; best liveness evidence available.
+          live? (and pid (fs/exists? (fs/path "/proc" (str pid))))]
+      (when (or live? (< age-hours 2.0))
+        (die! 1 "refusing to ship: another release holds %s (%s)" lock-file holder))))
+  (spit lock-file (format "%d %s" (.pid (java.lang.ProcessHandle/current))
+                          (java.time.Instant/now))))
+
+(defn release-lock! [] (fs/delete-if-exists lock-file))
 
 ;; ---------------------------------------------------------------------------
 ;; Guards. Cheapest and most refusable first: a dirty tree costs one git call
@@ -71,7 +100,8 @@
 
 (defn last-tag []
   (let [t (out "git describe --tags --abbrev=0")]
-    (when (str/blank? t) (die! 1 "refusing to ship: no tags, cannot compute a changelog range"))
+    (when (str/blank? t)
+      (die! 1 "refusing to ship: no tags, cannot compute a changelog range"))
     t))
 
 (defn commits-since [tag]
@@ -82,29 +112,31 @@
 
 (defn shipped-change?
   "Did anything land that a user could notice? Docs and chore commits alone do
-   not justify a minor version bump — a release that ships nothing is a version
-   number spent on nothing, and Hex versions cannot be taken back."
+   not justify a minor version bump — a release that ships nothing spends a
+   version number on nothing, and Hex versions cannot be taken back."
   [tag]
-  (seq (out (format "git log %s..HEAD --no-merges --pretty=format:%%h -- src test gleam.toml" tag))))
+  (seq (out (format "git log %s..HEAD --no-merges --pretty=format:%%h -- src test gleam.toml"
+                    tag))))
 
 (defn guard-something-to-ship! [tag]
   (when-not (or force? (shipped-change? tag))
-    (say "nothing to ship: no src/, test/, or gleam.toml changes since " tag)
+    (say (str "nothing to ship: no src/, test/, or gleam.toml changes since "
+              tag " — exiting 0 (idle tick, not a failure)"))
     (System/exit 0)))
 
 ;; ---------------------------------------------------------------------------
-;; Gates. Same suite that shipped v3.29.0, in the same order CI runs it.
+;; Gates. The same suite that shipped v3.29.0, in the order CI runs it.
 
 (def gates
-  [["format"            "gleam format --check src test"]
-   ["build"             "gleam build"]
-   ["tests"             "gleam test"]
-   ["playbook"          "bb scripts/run_playbook_tests.clj"]
-   ["real-levels"       "bb scripts/verify_real_levels.clj"]
-   ["escript"           "./build_escript.sh"]
-   ["artifact"          "scripts/test_artifact.sh"]
-   ["release-contract"  "bb scripts/test_release_contract.clj"]
-   ["ci-contract"       "bb scripts/test_ci_contract.clj"]])
+  [["format"           "gleam format --check src test"]
+   ["build"            "gleam build"]
+   ["tests"            "gleam test"]
+   ["playbook"         "bb scripts/run_playbook_tests.clj"]
+   ["real-levels"      "bb scripts/verify_real_levels.clj"]
+   ["escript"          "./build_escript.sh"]
+   ["artifact"         "scripts/test_artifact.sh"]
+   ["release-contract" "bb scripts/test_release_contract.clj"]
+   ["ci-contract"      "bb scripts/test_ci_contract.clj"]])
 
 (defn run-gates! []
   (say "\n== gates ==")
@@ -121,7 +153,9 @@
         (say (format "  %-6s %-18s %5dms" (if pass? "ok" "FAIL") label ms))
         (when-not pass?
           (binding [*out* *err*]
-            (println (str/join "\n" (take-last 25 (str/split-lines (str (:out res) (:err res))))))))
+            (println (str/join "\n"
+                               (take-last 25 (str/split-lines
+                                              (str (:out res) (:err res))))))))
         (recur more (if pass? failures (conj failures label)))))))
 
 ;; ---------------------------------------------------------------------------
@@ -156,10 +190,11 @@
                    :let [items (get by-type t)]
                    :when (seq items)]
                (str (get section-titles t) "\n\n"
-                    (str/join "\n" (for [{:keys [sha scope desc]} items]
-                                     (format "- %s%s (`%s`)"
-                                             (if scope (str "**" scope "** — ") "")
-                                             desc sha)))
+                    (str/join "\n"
+                              (for [{:keys [sha scope desc]} items]
+                                (format "- %s%s (`%s`)"
+                                        (if scope (str "**" scope "** — ") "")
+                                        desc sha)))
                     "\n"))]
     (str "## What's New in v" version " (" today ")\n\n"
          "Shipped by `scripts/ship_release.clj` after every gate below passed.\n"
@@ -182,7 +217,7 @@
                                   (str "$1" section "\n")))))
 
 ;; ---------------------------------------------------------------------------
-;; The irreversible part.
+;; The irreversible part. Each command is checked; a failure stops the run.
 
 (defn push-and-tag! [version]
   (doseq [cmd [(str "git add gleam.toml CHANGELOG.md")
@@ -193,16 +228,16 @@
     (let [res (sh cmd)]
       (when-not (zero? (:exit res))
         (die! 1 "refusing to continue: `%s` failed\n%s%s" cmd (:out res) (:err res)))
-      (say "  ok  " (first (str/split-lines cmd))))))
+      (say "  ok  " cmd))))
 
 (defn create-release! [version section]
-  (let [notes-file (str (fs/create-temp-file {:prefix "release-notes" :suffix ".md"}))
-        _ (spit notes-file section)
+  (let [notes (str (fs/create-temp-file {:prefix "release-notes" :suffix ".md"}))
+        _ (spit notes section)
         res (sh (format "gh release create v%s --title 'v%s' --notes-file %s"
-                        version version notes-file))]
+                        version version notes))]
     (when-not (zero? (:exit res))
       (die! 1 "tag pushed but release creation failed\n%s%s" (:out res) (:err res)))
-    (say "  ok  release published — publish workflow now builds and attaches the escript")
+    (say "  ok  release published — publish.yml now builds and attaches the escript")
     (out (format "gh release view v%s --json url --jq .url" version))))
 
 ;; ---------------------------------------------------------------------------
@@ -216,6 +251,7 @@
   (guard-tree-clean!)
   (guard-on-main!)
   (guard-not-behind!)
+
   (let [tag (last-tag)
         from (current-version)
         to (next-minor from)
@@ -226,17 +262,20 @@
     (if dry-run?
       (do (say "\n== would run ==")
           (doseq [[label cmd] gates] (say (format "  %-18s %s" label cmd)))
-          (say (format "\n== would ship ==\nv%s, %d changelog entries, tag, push, release%s"
-                       to (count commits) (if publish? " (+ Hex)" "")))
+          (say (format "\n== would ship ==\nv%s, %d changelog entries, tag, push, release"
+                       to (count commits)))
           (say "\ndry run: nothing changed"))
       (do
-        (run-gates!)
-        (say "\n== release ==")
-        (bump-version! from to)
-        (let [section (changelog-section to commits)]
-          (prepend-changelog! section)
-          (push-and-tag! to)
-          (let [url (create-release! to section)]
-            (say (format "\nshipped v%s — %s" to url))))))))
+        (acquire-lock!)
+        (try
+          (run-gates!)
+          (say "\n== release ==")
+          (bump-version! from to)
+          (let [section (changelog-section to commits)]
+            (prepend-changelog! section)
+            (push-and-tag! to)
+            (let [url (create-release! to section)]
+              (say (format "\nshipped v%s — %s" to url))))
+          (finally (release-lock!)))))))
 
 (-main)
