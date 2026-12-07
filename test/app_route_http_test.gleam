@@ -29,19 +29,19 @@ pub fn mcp_publish_then_http_app_route_executes_same_content_test() {
   let #(ref, by_name, by_ref, scratch) =
     without_active_storage(fn() {
       let assert Ok(Nil) = mcp_server.start([])
-      start_http_server(18_105)
+      let port = start_http_server(0)
       let assert Ok(#(200, _)) =
-        http_get(18_105, "/define?name=app-http-scratch&expr=7")
+        http_get(port, "/define?name=app-http-scratch&expr=7")
       let publish =
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"agent_publish\",\"arguments\":{\"source\":\"(define (app-http-greeting name) (string-concat \\\"hello \\\" name))\\n(define test_app-http-greeting (do Test expect 1))\\n\"}}}"
-      let assert Ok(#(200, publication)) = http_post(18_105, "/mcp", publish)
+      let assert Ok(#(200, publication)) = http_post(port, "/mcp", publish)
       let content_ref = publish_content_ref(publication)
       let name_response =
-        http_post(18_105, "/app/app-http-greeting", "{\"args\":[\"Moe\"]}")
+        http_post(port, "/app/app-http-greeting", "{\"args\":[\"Moe\"]}")
       let ref_response =
-        http_post(18_105, "/app/ref/" <> content_ref, "{\"args\":[\"Moe\"]}")
+        http_post(port, "/app/ref/" <> content_ref, "{\"args\":[\"Moe\"]}")
       let scratch_response =
-        http_post(18_105, "/app/app-http-scratch", "{\"args\":[]}")
+        http_post(port, "/app/app-http-scratch", "{\"args\":[]}")
       mcp_server.stop()
       stop_http_server()
       #(content_ref, name_response, ref_response, scratch_response)
@@ -63,8 +63,8 @@ pub fn untrusted_profile_refuses_app_execution_test() {
   let response =
     without_active_storage(fn() {
       let assert Ok(Nil) = mcp_server.start([])
-      start_http_server(18_106)
-      let result = http_post(18_106, "/app/anything", "{\"args\":[]}")
+      let port = start_http_server(0)
+      let result = http_post(port, "/app/anything", "{\"args\":[]}")
       mcp_server.stop()
       stop_http_server()
       result
@@ -117,12 +117,11 @@ pub fn http_app_route_persists_db_facts_across_owner_restart_test() {
         let assert Ok(_) =
           agent_publish.publish_source(adapter, source, "factory", False, root)
         let assert Ok(Nil) = mcp_server.start([])
-        start_http_server(18_107)
+        let port = start_http_server(0)
         let write_response =
-          http_post(18_107, "/app/app-db-write", "{\"args\":[]}")
+          http_post(port, "/app/app-db-write", "{\"args\":[]}")
         let _ = stop_db()
-        let read_response =
-          http_post(18_107, "/app/app-db-read", "{\"args\":[]}")
+        let read_response = http_post(port, "/app/app-db-read", "{\"args\":[]}")
         mcp_server.stop()
         stop_http_server()
         #(write_response, read_response)

@@ -47,16 +47,16 @@ fn ffi_clear_http_token() -> Nil
 
 pub fn http_scratch_is_visible_to_mcp_and_browse_test() {
   let assert Ok(Nil) = mcp_server.start([])
-  start_http_server(18_102)
+  let port = start_http_server(0)
   let assert Ok(#(200, _)) =
-    http_get(18_102, "/define?name=factory_shared&expr=42")
+    http_get(port, "/define?name=factory_shared&expr=42")
   let call_body =
     "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"get_definition\",\"arguments\":{\"name\":\"factory_shared\"}}}"
-  let mcp_response = http_post(18_102, "/mcp", call_body)
+  let mcp_response = http_post(port, "/mcp", call_body)
   let eval_body =
     "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"eval\",\"arguments\":{\"expr\":\"factory_shared\"}}}"
-  let eval_response = http_post(18_102, "/mcp", eval_body)
-  let browse_response = http_get(18_102, "/browse")
+  let eval_response = http_post(port, "/mcp", eval_body)
+  let browse_response = http_get(port, "/browse")
 
   mcp_server.stop()
   stop_http_server()
@@ -76,25 +76,25 @@ pub fn http_scratch_is_visible_to_mcp_and_browse_test() {
 
 pub fn mcp_http_end_to_end_test() {
   let assert Ok(Nil) = mcp_server.start([])
-  start_http_server(18_099)
+  let port = start_http_server(0)
 
   let init_body =
     "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}"
-  let assert Ok(#(200, resp)) = http_post(18_099, "/mcp", init_body)
+  let assert Ok(#(200, resp)) = http_post(port, "/mcp", init_body)
   let assert True = string.contains(resp, "protocolVersion")
   let assert True = string.contains(resp, "gleamunison")
 
   let call_body =
     "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"eval\",\"arguments\":{\"expr\":\"(add 20 22)\"}}}"
-  let assert Ok(#(200, resp2)) = http_post(18_099, "/mcp", call_body)
+  let assert Ok(#(200, resp2)) = http_post(port, "/mcp", call_body)
   let assert True = string.contains(resp2, "42")
   let assert True = string.contains(resp2, "\"isError\":false")
 
   let notif_body =
     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"
-  let assert Ok(#(202, _)) = http_post(18_099, "/mcp", notif_body)
+  let assert Ok(#(202, _)) = http_post(port, "/mcp", notif_body)
 
-  let assert Ok(#(404, _)) = http_post(18_099, "/nope", "{}")
+  let assert Ok(#(404, _)) = http_post(port, "/nope", "{}")
 
   mcp_server.stop()
   stop_http_server()
@@ -103,19 +103,19 @@ pub fn mcp_http_end_to_end_test() {
 pub fn mcp_http_auth_and_limit_test() {
   let assert Ok(Nil) = mcp_server.start([])
   ffi_set_http_token("test-token")
-  start_http_server(18_100)
+  let port = start_http_server(0)
 
   let init_body =
     "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}"
-  let assert Ok(#(401, _)) = http_post(18_100, "/mcp", init_body)
+  let assert Ok(#(401, _)) = http_post(port, "/mcp", init_body)
   let assert Ok(#(401, _)) =
-    ffi_http_post_auth(18_100, "/mcp", init_body, "wrong-token")
+    ffi_http_post_auth(port, "/mcp", init_body, "wrong-token")
   let assert Ok(#(200, resp)) =
-    ffi_http_post_auth(18_100, "/mcp", init_body, "test-token")
+    ffi_http_post_auth(port, "/mcp", init_body, "test-token")
   let assert True = string.contains(resp, "protocolVersion")
 
   let assert Ok(#(413, _)) =
-    ffi_http_post_auth_length(18_100, "/mcp", "", "test-token", 1_048_577)
+    ffi_http_post_auth_length(port, "/mcp", "", "test-token", 1_048_577)
 
   ffi_clear_http_token()
   mcp_server.stop()
@@ -125,11 +125,11 @@ pub fn mcp_http_auth_and_limit_test() {
 pub fn mcp_authority_untrusted_execution_refuses_eval_test() {
   let assert Ok(Nil) = mcp_server.start([])
   envoy.set("GLEAMUNISON_PROFILE", "untrusted-execution")
-  start_http_server(18_101)
+  let port = start_http_server(0)
 
   let call_body =
     "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"eval\",\"arguments\":{\"expr\":\"(add 20 22)\"}}}"
-  let response = http_post(18_101, "/mcp", call_body)
+  let response = http_post(port, "/mcp", call_body)
 
   envoy.unset("GLEAMUNISON_PROFILE")
   mcp_server.stop()
@@ -152,18 +152,18 @@ pub fn mcp_publish_refreshes_reads_preserves_scratch_and_runs_test() {
   let #(published, definition, scratch) =
     without_active_storage(fn() {
       let assert Ok(Nil) = mcp_server.start([])
-      start_http_server(18_103)
+      let port = start_http_server(0)
       let assert Ok(#(200, _)) =
-        http_get(18_103, "/define?name=mcp-scratch&expr=7")
+        http_get(port, "/define?name=mcp-scratch&expr=7")
       let publish_body =
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"agent_publish\",\"arguments\":{\"source\":\"(define mcp-published 42)\\n(define test_mcp-published (do Test expect 1))\\n\"}}}"
-      let publish_response = http_post(18_103, "/mcp", publish_body)
+      let publish_response = http_post(port, "/mcp", publish_body)
       let definition_body =
         "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"get_definition\",\"arguments\":{\"name\":\"mcp-published\"}}}"
-      let definition_response = http_post(18_103, "/mcp", definition_body)
+      let definition_response = http_post(port, "/mcp", definition_body)
       let scratch_body =
         "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"eval\",\"arguments\":{\"expr\":\"mcp-scratch\"}}}"
-      let scratch_response = http_post(18_103, "/mcp", scratch_body)
+      let scratch_response = http_post(port, "/mcp", scratch_body)
       mcp_server.stop()
       stop_http_server()
       #(publish_response, definition_response, scratch_response)
@@ -219,11 +219,11 @@ pub fn mcp_generation_reaches_configured_provider_and_app_test() {
   let result =
     without_active_storage(fn() {
       let assert Ok(Nil) = mcp_server.start([])
-      start_http_server(18_104)
+      let port = start_http_server(0)
       let body =
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"agent_generate\",\"arguments\":{\"template\":\"Create a numeric answer with schema {{signature}}\",\"signature\":\"int\",\"target\":\"generated-number\",\"max_attempts\":1}}}"
-      let generated = http_post(18_104, "/mcp", body)
-      let app = http_post(18_104, "/app/generated-number", "{\"args\":[]}")
+      let generated = http_post(port, "/mcp", body)
+      let app = http_post(port, "/app/generated-number", "{\"args\":[]}")
       mcp_server.stop()
       stop_http_server()
       #(generated, app)
@@ -290,14 +290,14 @@ pub fn mcp_generated_db_routes_survive_db_owner_restart_test() {
         attest_io(adapter, "generated-db-write", write)
         attest_io(adapter, "generated-db-read", read)
         let assert Ok(Nil) = mcp_server.start([])
-        start_http_server(18_106)
-        generate_from_provider(1, write, "int")
-        generate_from_provider(2, read, "list")
+        let port = start_http_server(0)
+        generate_from_provider(1, write, "int", port)
+        generate_from_provider(2, read, "list", port)
         let write_response =
-          http_post(18_106, "/app/generated-db-write", "{\"args\":[]}")
+          http_post(port, "/app/generated-db-write", "{\"args\":[]}")
         let _ = stop_db()
         let read_response =
-          http_post(18_106, "/app/generated-db-read", "{\"args\":[]}")
+          http_post(port, "/app/generated-db-read", "{\"args\":[]}")
         mcp_server.stop()
         stop_http_server()
         #(write_response, read_response)
@@ -335,7 +335,12 @@ fn attest_io(
   Nil
 }
 
-fn generate_from_provider(id: Int, source: String, signature: String) -> Nil {
+fn generate_from_provider(
+  id: Int,
+  source: String,
+  signature: String,
+  port: Int,
+) -> Nil {
   let candidate =
     "{\"source\":"
     <> json.json_quote(source)
@@ -353,7 +358,7 @@ fn generate_from_provider(id: Int, source: String, signature: String) -> Nil {
     <> ",\"method\":\"tools/call\",\"params\":{\"name\":\"agent_generate\",\"arguments\":{\"template\":\"Generate the durable application route with {{signature}}\",\"signature\":\""
     <> signature
     <> "\",\"max_attempts\":1}}}"
-  let result = http_post(18_106, "/mcp", body)
+  let result = http_post(port, "/mcp", body)
   let assert Ok(#(200, response)) = result
   let assert True = string.contains(response, "\\\"admitted\\\":1")
   Nil

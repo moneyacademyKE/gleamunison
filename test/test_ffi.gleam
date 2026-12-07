@@ -46,8 +46,11 @@ pub fn http_post(
   body: String,
 ) -> Result(#(Int, String), String)
 
+/// Start the real HTTP server and return the port it actually bound. Pass 0
+/// to let the OS assign one; tests must use the return value, never a literal,
+/// so two suites cannot collide on a fixed port.
 @external(erlang, "gleamunison_ffi_test", "start_http_server")
-pub fn start_http_server(port: Int) -> Nil
+pub fn start_http_server(port: Int) -> Int
 
 @external(erlang, "gleamunison_ffi_test", "stop_http_server")
 pub fn stop_http_server() -> Nil

@@ -427,14 +427,22 @@ clear_eval_timeout() ->
     true = os:unsetenv("GLEAMUNISON_EVAL_TIMEOUT_MS"),
     nil.
 
-%% Start the real HTTP server on Port in a monitored process and wait until
-%% the listener accepts connections (up to ~1s).
-start_http_server(Port) ->
+%% Start the real HTTP server and return the port it actually bound.
+%%
+%% Callers pass 0 to ask for a kernel-assigned port. It cannot be handed
+%% straight to the server: gleamunison_http_sup:init/1 reads Port =< 0 as "run
+%% no listener at all", so 0 is resolved here by binding an ephemeral socket,
+%% reading its port and closing it. The port is then read back from the
+%% listener record, the one owner of the bound socket, so a test always
+%% addresses the server it started rather than a shared literal.
+start_http_server(0) ->
+    start_http_server(free_port());
+start_http_server(Port) when is_integer(Port), Port > 0 ->
     {Pid, Monitor} = spawn_monitor(fun() -> gleamunison_http:start_server(Port) end),
     try
-        wait_for_port(Port, 10),
+        Bound = wait_for_listener(10),
         erlang:demonitor(Monitor, [flush]),
-        nil
+        Bound
     catch
         error:Reason ->
             exit(Pid, kill),
@@ -442,15 +450,34 @@ start_http_server(Port) ->
             erlang:error(Reason)
     end.
 
+%% One kernel assignment on the loopback address the server uses; no registry
+%% of tried ports and no retry loop. Same technique as the health fixture,
+%% which documents the small window between close and bind.
+free_port() ->
+    {ok, Socket} = gen_tcp:listen(0, [binary, {active, false}, {reuseaddr, true},
+                                      {ip, {127, 0, 0, 1}}]),
+    {ok, Port} = inet:port(Socket),
+    ok = gen_tcp:close(Socket),
+    Port.
+
 stop_http_server() ->
     gleamunison_http:stop_server(),
     nil.
 
-wait_for_port(_Port, 0) -> ok;
-wait_for_port(Port, N) ->
-    case gen_tcp:connect({127, 0, 0, 1}, Port, [binary, {active, false}], 200) of
-        {ok, S} -> gen_tcp:close(S), ok;
-        {error, _} -> timer:sleep(100), wait_for_port(Port, N - 1)
+%% Wait until the listener record exists, then read the bound port from the
+%% socket. start_http runs the server in its own gen_server, so the record's
+%% pid is not the process this helper spawned; matching on it could never
+%% succeed. A record left by a still-running server is the correct answer too
+%% (start_http reports already_started and reuses it).
+wait_for_listener(0) -> error(listener_never_started);
+wait_for_listener(N) ->
+    case gleamunison_http:listener() of
+        {ok, {_Pid, Socket}} ->
+            case inet:sockname(Socket) of
+                {ok, {_Addr, Port}} -> Port;
+                _ -> timer:sleep(100), wait_for_listener(N - 1)
+            end;
+        _ -> timer:sleep(100), wait_for_listener(N - 1)
     end.
 
 %% Raw GET client for read-model integration probes.

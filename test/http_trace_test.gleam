@@ -12,11 +12,11 @@ fn clear_http_token() -> Nil
 pub fn http_requests_appear_in_traces_test() {
   clear_http_token()
   clear_traces()
-  start_http_server(18_110)
+  let port = start_http_server(0)
   // A distinctive path no route serves: capture precedes both authorization
   // and routing, so the 404 itself must show up as a trace entry.
-  let assert Ok(#(404, _)) = http_get(18_110, "/bk-64a4-probe")
-  let assert Ok(#(200, traces)) = http_get(18_110, "/api/traces")
+  let assert Ok(#(404, _)) = http_get(port, "/bk-64a4-probe")
+  let assert Ok(#(200, traces)) = http_get(port, "/api/traces")
   stop_http_server()
   clear_traces()
   should.be_true(string.contains(traces, "/bk-64a4-probe"))
