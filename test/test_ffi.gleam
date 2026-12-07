@@ -118,3 +118,7 @@ pub fn partitioned_dets_new(dir_path: String) -> Result(BitArray, StorageError)
 
 @external(erlang, "gleamunison_storage", "partitioned_dets_close")
 pub fn partitioned_dets_close(tab: BitArray) -> Result(Nil, StorageError)
+
+/// Drives the real settlement boundary against a dead budget backend.
+@external(erlang, "gleamunison_ffi_test", "llm_budget_refusal_probe")
+pub fn llm_budget_refusal_probe(provider: String) -> Result(Nil, String)

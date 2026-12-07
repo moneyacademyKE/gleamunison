@@ -1,7 +1,7 @@
 -module(gleamunison_ffi_test).
 -export([test_storage_owner_survives/0, test_effects_runtime/0, test_ffi_io_coverage/0,
          saturation_limits_probe/0, mcp_active_unknown_probe/0,
-         timestamp_owner_probe/0]).
+         timestamp_owner_probe/0, llm_budget_refusal_probe/1]).
 -export([start_echo_server/0, start_slow_server/0]).
 -export([start_http_server/1, stop_http_server/0, http_get/2, http_post/3, http_post_auth/4,
          http_post_auth_length/5, set_http_token/1,
@@ -754,3 +754,28 @@ without_active_storage(Fun) when is_function(Fun, 0) ->
 close_opened_store(Old, Old) -> ok;
 close_opened_store(_Old, {dets, Tab}) -> {ok, nil} = gleamunison_storage:dets_close(Tab);
 close_opened_store(_Old, _New) -> ok.
+
+%% The settlement boundary types a refused backend call as a Result value.
+%% Prove that value is reachable: the registered budget backend is replaced by
+%% a stand-in that dies on the first call, so an unguarded boundary would crash
+%% the caller instead of answering. The real server is restored either way.
+llm_budget_refusal_probe(Provider) ->
+    Server = whereis(gleamunison_llm_budget),
+    case Server of
+        undefined -> ok;
+        _ -> unregister(gleamunison_llm_budget)
+    end,
+    Stand = spawn(fun() -> receive _ -> exit(backend_dead) end end),
+    true = register(gleamunison_llm_budget, Stand),
+    try gleamunison@llm_settlement:release(Provider)
+    after
+        try unregister(gleamunison_llm_budget) catch _:_ -> ok end,
+        case Server of
+            undefined -> ok;
+            Pid when is_pid(Pid) ->
+                case is_process_alive(Pid) of
+                    true -> register(gleamunison_llm_budget, Pid), ok;
+                    false -> ok
+                end
+        end
+    end.

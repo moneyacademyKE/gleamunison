@@ -9,7 +9,7 @@ import gleam/string
 import gleamunison/llm_budget
 import gleamunison/llm_settlement
 import gleeunit/should
-import test_ffi.{budget_reset, snapshot_json}
+import test_ffi.{budget_reset, llm_budget_refusal_probe, snapshot_json}
 
 pub fn settlement_meters_one_admitted_call_test() {
   let assert Ok(Nil) = budget_reset()
@@ -27,4 +27,11 @@ pub fn settlement_records_failure_after_release_test() {
   let assert Ok(Nil) = llm_settlement.release("settle-fail")
   let assert Ok(Nil) = llm_settlement.failure("settle-fail")
   snapshot_json() |> string.contains("settle-fail") |> should.be_true
+}
+
+/// A dead backend is a refusal value, not a crash. This is the only path that
+/// runs describe_error/3's error arm, and the one the module header promises.
+pub fn backend_refusal_is_a_value_test() {
+  let assert Error(reason) = llm_budget_refusal_probe("probe-provider")
+  reason |> should.equal("llm budget: could not release for probe-provider")
 }

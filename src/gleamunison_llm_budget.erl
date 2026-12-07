@@ -20,37 +20,50 @@ ensure_started() ->
         undefined ->
             case start_link() of
                 {ok, Pid} -> unlink(Pid), ok;
-                {error, {already_started, _}} -> ok
+                {error, {already_started, _}} -> ok;
+                {error, Reason} -> {error, Reason}
             end;
         _ -> ok
     end.
 
+%% A refused call is a value, never a crash: the caller is settling a provider
+%% call that has already completed, so a dead, stalled or restarting budget
+%% server must not destroy it. The Gleam boundary types this same Result.
+call(Request) ->
+    case ensure_started() of
+        ok ->
+            try gen_server:call(?MODULE, Request, 5000)
+            catch
+                exit:{timeout, _} -> {error, timeout};
+                exit:{noproc, _} -> {error, not_started};
+                exit:Reason -> {error, Reason}
+            end;
+        {error, Reason} -> {error, Reason}
+    end.
+
 admit(Provider, Model) when is_binary(Provider), is_binary(Model) ->
-    ensure_started(),
-    gen_server:call(?MODULE, {admit, Provider, Model, self()}, 5000).
+    call({admit, Provider, Model, self()}).
 
 %% Exactly-once against the death monitor: a normal release demonitors and
 %% decrements; if the caller died first, DOWN already did it and this is
 %% a no-op.
 release(Provider) ->
-    ensure_started(),
-    gen_server:call(?MODULE, {release, Provider, self()}, 5000).
+    call({release, Provider, self()}).
 
 spend(Provider, Tokens, CostMicro) ->
-    ensure_started(),
-    gen_server:call(?MODULE, {spend, Provider, Tokens, CostMicro}, 5000).
+    call({spend, Provider, Tokens, CostMicro}).
 
 report_success(Provider) ->
-    ensure_started(), gen_server:call(?MODULE, {report_success, Provider}, 5000).
+    call({report_success, Provider}).
 
 report_failure(Provider) ->
-    ensure_started(), gen_server:call(?MODULE, {report_failure, Provider}, 5000).
+    call({report_failure, Provider}).
 
 snapshot() ->
-    ensure_started(), gen_server:call(?MODULE, snapshot, 5000).
+    call(snapshot).
 
 reset() ->
-    ensure_started(), gen_server:call(?MODULE, reset, 5000).
+    call(reset).
 
 init([]) -> {ok, #{rows => #{}, monitors => #{}}}.
 
