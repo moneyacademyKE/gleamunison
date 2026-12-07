@@ -12,8 +12,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        otp: ["27", "28", "29"]
+        # macOS is the scarce runner. Fanning it across every OTP tripled the
+        # queue pressure for coverage Linux already carries, and lost jobs were
+        # cancelled after 15:00 of waiting with no machine ever assigned
+        # (runs 47862080307, 47907428157). One macOS lane on the release OTP;
+        # Linux carries the full version sweep.
+        include:
+          - os: ubuntu-latest
+            otp: "27"
+          - os: ubuntu-latest
+            otp: "28"
+          - os: ubuntu-latest
+            otp: "29"
+          - os: macos-latest
+            otp: "29"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6

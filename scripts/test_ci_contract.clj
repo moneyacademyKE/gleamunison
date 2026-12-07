@@ -76,6 +76,43 @@
        ;; the release page advertises a build nobody verified.
        (and (str/includes? publish-workflow "gleamunison_escript version")
             (str/includes? publish-workflow "escript reports")))
+;; --- Matrix shape: macOS is the scarce runner -------------------------------
+;; The release cron pushes hourly, and every push schedules the whole matrix.
+;; Runs 47862080307 and 47907428157 each lost macOS jobs that queued for exactly
+;; 15:00 and were cancelled with runner_id 0 — the job never got a machine, so
+;; zero steps ran and the workflow still went red on a commit nobody changed.
+;; Fanning macOS across all three OTPs triples that pressure for coverage Linux
+;; already carries. One macOS lane on the release OTP, three Linux lanes.
+(defn matrix-entries
+  "Pair each `- os:` include entry with the `otp:` on the following line.
+  Returns [] for a product matrix (`os: [...]`), which is the point: the
+  assertions below must not pass vacuously against the old shape."
+  [workflow]
+  (let [lines (str/split-lines workflow)]
+    (->> (map-indexed vector lines)
+         (keep (fn [[i line]]
+                 (when-let [[_ os] (re-find #"^\s*-\s*os:\s*\"?([a-z-]+)\"?" line)]
+                   (when-let [[_ otp] (re-find #"otp:\s*\"?([0-9]+)\"?"
+                                               (get lines (inc i) ""))]
+                     {:os os :otp otp}))))
+         vec)))
+
+(def matrix (matrix-entries test-workflow))
+
+(check "test-workflow-matrix-is-explicit-include-entries"
+       (and (str/includes? test-workflow "include:") (seq matrix)))
+(check "matrix-parser-control-sees-macos"
+       ;; Control: a parser that returned [] would satisfy "at most one macOS
+       ;; lane" trivially. Assert it sees a macOS entry at all.
+       (contains? (set (map :os matrix)) "macos-latest"))
+(check "test-workflow-macos-fanout-is-bounded"
+       (<= (count (filter #(= "macos-latest" (:os %)) matrix)) 1))
+(check "test-workflow-ubuntu-covers-every-supported-otp"
+       (= #{"27" "28" "29"}
+          (set (keep #(when (= "ubuntu-latest" (:os %)) (:otp %)) matrix))))
+(check "test-workflow-macos-runs-the-release-otp"
+       (= ["29"] (keep #(when (= "macos-latest" (:os %)) (:otp %)) matrix)))
+
 (check "asset-detector-control-detects-a-present-string"
        ;; Control: if str/includes? were broken, the asset checks above would
        ;; all pass vacuously. This asserts the detector still detects.

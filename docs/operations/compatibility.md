@@ -45,7 +45,25 @@ match clean builds — release from a fresh checkout.
 ## CI
 
 `.github/workflows/test.yml` runs the suite, `gleam format --check`, the
-escript build, and the artifact test across the matrix
-{ubuntu-latest, macos-latest} × {OTP 27, 28, 29}. The release gates run on
-ubuntu-latest / OTP 29 (they rebuild the artifact repeatedly; one cell keeps
-the signal without multiplying wall time).
+escript build, and the artifact test across an explicit matrix:
+{ubuntu-latest × OTP 27, 28, 29} plus {macos-latest × OTP 29}. The release
+gates run on ubuntu-latest / OTP 29 (they rebuild the artifact repeatedly; one
+cell keeps the signal without multiplying wall time).
+
+macOS is the scarce runner, and it used to be fanned across all three OTPs.
+Two runs (47862080307, 47907428157) had a `macos-latest` job cancelled after
+15:00 of waiting with no machine ever assigned — a queued job that dies without
+running a step, which reads as a red X and teaches people to rerun instead of
+read. The release cron pushes hourly, so every push re-scheduled that pressure.
+The matrix is now explicit `include` entries: Linux carries the full version
+sweep, macOS carries one lane on the release OTP. `test_ci_contract.clj`
+enforces the shape — macOS entries ≤ 1, Linux entries covering every supported
+OTP, macOS on the release OTP — and its parser is control-tested against the
+old product-matrix form so the checks fail on the shape they replaced rather
+than passing vacuously.
+
+What this gives up, stated plainly: OTP 27 and 28 on macOS are no longer
+tested in CI. They were never reliably tested — the jobs were being cancelled
+in the queue — so the trade is "two lanes that sometimes vanish" for "one lane
+that runs." A local macOS run on a second OTP is the witness if that gap ever
+matters.
