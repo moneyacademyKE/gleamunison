@@ -2,6 +2,17 @@
 
 ---
 
+## What's New in v3.34.0 (2026-12-08)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Changed
+
+- **generation** — one const owns the signature arity ceiling (bk-e2c3) (`c3d1755`)
+- **generation** — build the attempts refusal from max_attempts (bk-675a) (`200e27a`)
+
 ## What's New in v3.33.0 (2026-12-08)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
