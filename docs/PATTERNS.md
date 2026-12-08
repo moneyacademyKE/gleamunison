@@ -569,15 +569,14 @@ When an HTTP server has N routes and an HTTP client module, integration testing 
 
 **Applied in:** Levels 1701-1707, `dogfood_v16.gleam`
 
-## PA-58. Config CLI Override Layer Is Tested With Live TOML
+## PA-58. Config Precedence Is Tested With Live TOML
 
 `config.load()` reads the optional TOML file selected by `GLEAMUNISON_CONFIG`
 (defaulting to `gleamunison.toml`) and falls back to the process environment.
-The CLI override layer (`with_cli`) provides `StringVal`, `IntVal`, and
-`BoolVal` overrides. The priority chain is cli → toml → env, and tests prove
-each layer directly: CLI beats both, TOML beats env, env is the fallback, and a
-malformed file or wrong value type surfaces an operator error instead of being
-ignored.
+The priority chain is toml → env. There is no CLI override tier: no production
+caller ever supplied one. Tests prove each layer directly: TOML beats env, env
+is the fallback, and a malformed file or wrong value type surfaces an operator
+error instead of being ignored.
 
 **Applied in:** `src/gleamunison/config.gleam`, `test/config_test.gleam`,
 `test/cli_lifecycle_test.gleam`

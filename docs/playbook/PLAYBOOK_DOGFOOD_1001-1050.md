@@ -358,11 +358,11 @@ Expected: Getters return `Result(value, Nil)`.
 ---
 
 ## Level 1038: Config — precedence
-**Goal:** CLI > TOML > env precedence.
+**Goal:** TOML > env precedence.
 
 ### 1038.1 Precedence
-Override env value with CLI value via `with_cli`.
-Expected: `get` returns CLI value.
+TOML value beats the environment; there is no CLI override tier.
+Expected: `optional_string` returns the TOML value.
 
 ---
 

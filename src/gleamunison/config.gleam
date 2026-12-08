@@ -1,10 +1,12 @@
-//// Live configuration: CLI overrides beat TOML, and TOML beats environment.
+//// Live configuration: TOML beats the environment.
 ////
 //// The previous config module was dead code because no TOML parser existed.
 //// This one owns one precedence rule for every process setting, using `tom`
 //// for an optional file and `env` for the process fallback. A missing file
 //// is normal; a malformed file or wrong value type is an operator error and
-//// is surfaced rather than silently ignored.
+//// is surfaced rather than silently ignored. There is no CLI override tier:
+//// no production caller ever supplied one, so the three readers walk TOML
+//// and then the environment.
 
 import gleam/dict.{type Dict}
 import gleam/int
@@ -15,14 +17,8 @@ import gleamunison/env
 import simplifile
 import tom
 
-pub type Value {
-  StringVal(String)
-  IntVal(Int)
-  BoolVal(Bool)
-}
-
 pub type Config {
-  Config(cli: Dict(String, Value), toml: Dict(String, tom.Toml))
+  Config(toml: Dict(String, tom.Toml))
 }
 
 const default_path = "gleamunison.toml"
@@ -32,7 +28,7 @@ const path_key = "GLEAMUNISON_CONFIG"
 const profile_key = "GLEAMUNISON_PROFILE"
 
 pub fn empty() -> Config {
-  Config(dict.new(), dict.new())
+  Config(dict.new())
 }
 
 /// The config file selected by `GLEAMUNISON_CONFIG`, else the project default.
@@ -50,34 +46,25 @@ pub fn load_from(file_path: String) -> Result(Config, String) {
     None -> Ok(empty())
     Some(contents) ->
       case tom.parse(contents) {
-        Ok(table) -> Ok(Config(cli: dict.new(), toml: table))
+        Ok(table) -> Ok(Config(toml: table))
         Error(error) -> Error(file_path <> ": " <> describe_parse_error(error))
       }
   }
-}
-
-pub fn with_cli(config: Config, overrides: Dict(String, Value)) -> Config {
-  Config(..config, cli: overrides)
 }
 
 pub fn optional_string(
   config: Config,
   key: String,
 ) -> Result(Option(String), String) {
-  case dict.get(config.cli, key) {
-    Ok(StringVal(value)) -> Ok(Some(value))
-    Ok(other) -> Error(wrong_type(key, "string", classify_cli(other)))
-    Error(_) ->
-      case tom.get_string(config.toml, [key]) {
+  case tom.get_string(config.toml, [key]) {
+    Ok(value) -> Ok(Some(value))
+    Error(tom.NotFound(_)) ->
+      case env.get(key) {
         Ok(value) -> Ok(Some(value))
-        Error(tom.NotFound(_)) ->
-          case env.get(key) {
-            Ok(value) -> Ok(Some(value))
-            Error(_) -> Ok(None)
-          }
-        Error(tom.WrongType(_, expected, got)) ->
-          Error(wrong_type(key, expected, got))
+        Error(_) -> Ok(None)
       }
+    Error(tom.WrongType(_, expected, got)) ->
+      Error(wrong_type(key, expected, got))
   }
 }
 
@@ -93,8 +80,8 @@ pub fn string_or(
   }
 }
 
-/// The one profile resolver for every admission gate: CLI overrides, then
-/// TOML, then the environment, then "local". An empty string anywhere means
+/// The one profile resolver for every admission gate: TOML, then the
+/// environment, then "local". An empty string anywhere means
 /// unset. The Erlang bind and sandbox gates call this compiled function
 /// instead of reading the environment themselves, so a TOML-set profile is
 /// visible at admission time. Resolved per call — never cached at boot — and
@@ -105,24 +92,19 @@ pub fn resolve_profile() -> Result(String, String) {
 }
 
 fn optional_int(config: Config, key: String) -> Result(Option(Int), String) {
-  case dict.get(config.cli, key) {
-    Ok(IntVal(value)) -> Ok(Some(value))
-    Ok(other) -> Error(wrong_type(key, "int", classify_cli(other)))
-    Error(_) ->
-      case tom.get_int(config.toml, [key]) {
-        Ok(value) -> Ok(Some(value))
-        Error(tom.NotFound(_)) ->
-          case env.get(key) {
-            Error(_) -> Ok(None)
-            Ok("") -> Ok(None)
-            Ok(text) ->
-              int.parse(text)
-              |> result.replace_error(wrong_type(key, "int", text))
-              |> result.map(Some)
-          }
-        Error(tom.WrongType(_, expected, got)) ->
-          Error(wrong_type(key, expected, got))
+  case tom.get_int(config.toml, [key]) {
+    Ok(value) -> Ok(Some(value))
+    Error(tom.NotFound(_)) ->
+      case env.get(key) {
+        Error(_) -> Ok(None)
+        Ok("") -> Ok(None)
+        Ok(text) ->
+          int.parse(text)
+          |> result.replace_error(wrong_type(key, "int", text))
+          |> result.map(Some)
       }
+    Error(tom.WrongType(_, expected, got)) ->
+      Error(wrong_type(key, expected, got))
   }
 }
 
@@ -139,20 +121,15 @@ pub fn int_or(
 }
 
 fn optional_bool(config: Config, key: String) -> Result(Option(Bool), String) {
-  case dict.get(config.cli, key) {
-    Ok(BoolVal(value)) -> Ok(Some(value))
-    Ok(other) -> Error(wrong_type(key, "bool", classify_cli(other)))
-    Error(_) ->
-      case tom.get_bool(config.toml, [key]) {
-        Ok(value) -> Ok(Some(value))
-        Error(tom.NotFound(_)) ->
-          case env.get(key) {
-            Error(_) -> Ok(None)
-            Ok(text) -> Ok(Some(env.truthy(text)))
-          }
-        Error(tom.WrongType(_, expected, got)) ->
-          Error(wrong_type(key, expected, got))
+  case tom.get_bool(config.toml, [key]) {
+    Ok(value) -> Ok(Some(value))
+    Error(tom.NotFound(_)) ->
+      case env.get(key) {
+        Error(_) -> Ok(None)
+        Ok(text) -> Ok(Some(env.truthy(text)))
       }
+    Error(tom.WrongType(_, expected, got)) ->
+      Error(wrong_type(key, expected, got))
   }
 }
 
@@ -191,12 +168,4 @@ fn wrong_type(key: String, expected: String, got: String) -> String {
   <> string.lowercase(expected)
   <> ", got: "
   <> string.lowercase(got)
-}
-
-fn classify_cli(value: Value) -> String {
-  case value {
-    StringVal(_) -> "string"
-    IntVal(_) -> "int"
-    BoolVal(_) -> "bool"
-  }
 }

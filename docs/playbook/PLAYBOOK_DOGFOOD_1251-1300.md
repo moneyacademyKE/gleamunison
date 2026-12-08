@@ -112,8 +112,8 @@ All levels are real implementations in `src/dogfood_v7.gleam`.
 **Level 1274** — `get_int` for nonexistent key.
 - **Expected:** Returns `Error(Nil)`.
 
-**Level 1275** — CLI override with `with_cli`.
-- **Expected:** Overridden key takes precedence over env.
+**Level 1275** — TOML beats the environment; no CLI override tier.
+- **Expected:** The TOML value takes precedence over env.
 
 ---
 

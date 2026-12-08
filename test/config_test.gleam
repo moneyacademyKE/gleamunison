@@ -1,8 +1,7 @@
 import envoy
-import gleam/dict
 import gleam/option.{None, Some}
 import gleam/string
-import gleamunison/config.{BoolVal, IntVal, StringVal}
+import gleamunison/config
 import gleeunit/should
 import simplifile
 
@@ -21,16 +20,6 @@ fn with_file(contents: String, check: fn() -> a) -> a {
   let _ = simplifile.delete(file_path)
   let _ = simplifile.delete(root)
   result
-}
-
-pub fn cli_beats_toml_and_env_test() {
-  envoy.set(key, "env")
-  with_file(key <> " = \"toml\"\n", fn() {
-    let assert Ok(cfg) = config.load_from(file_path)
-    let cfg = config.with_cli(cfg, dict.from_list([#(key, StringVal("cli"))]))
-    config.optional_string(cfg, key) |> should.equal(Ok(Some("cli")))
-  })
-  envoy.unset(key)
 }
 
 pub fn toml_beats_env_test() {
@@ -107,31 +96,6 @@ pub fn int_and_bool_settings_fall_back_to_env_test() {
   config.flag(cfg, "ENABLED") |> should.equal(Ok(True))
   envoy.unset("NUMBER")
   envoy.unset("ENABLED")
-}
-
-pub fn cli_int_and_bool_overrides_win_test() {
-  with_file("NUMBER = 7\nENABLED = true\n", fn() {
-    let assert Ok(cfg) = config.load_from(file_path)
-    let cfg =
-      config.with_cli(
-        cfg,
-        dict.from_list([
-          #("NUMBER", IntVal(9)),
-          #("ENABLED", BoolVal(False)),
-        ]),
-      )
-    config.int_or(cfg, "NUMBER", 0) |> should.equal(Ok(9))
-    config.flag(cfg, "ENABLED") |> should.equal(Ok(False))
-  })
-}
-
-pub fn a_wrong_cli_type_is_reported_test() {
-  let cfg = config.with_cli(config.empty(), dict.from_list([#(key, IntVal(1))]))
-  case config.optional_string(cfg, key) {
-    Error(message) ->
-      string.contains(message, key <> " must be a string") |> should.be_true
-    Ok(_) -> panic as "an int override was accepted as a string"
-  }
 }
 
 // resolve_profile is the one profile resolver the Erlang bind and sandbox
