@@ -258,50 +258,10 @@ pub fn merge(a: Namespace, b: Namespace) -> Result(Namespace, List(String)) {
 // ── Sync: branches as transferable chunk sets ───────────────────────────────
 // A branch is three kinds of data: the mutable pointer cell (keyed by a
 // name-derived ref, not content), the immutable head chain, and the
-// namespace snapshots. Export walks all three; import verifies content
-// chunks by hash and the pointer chunk by parsing. The pointer ref is
-// derivable from the branch name alone — a remote peer can request it
-// without negotiation.
-
-/// Every chunk a branch needs to travel: content chunks first (ns snapshots
-/// and head chain, each verified by content hash), the pointer cell last
-/// (verified by parsing — its ref is name-derived, not content-derived).
-pub fn export_branch(
-  adapter: StorageAdapter,
-  branch: String,
-) -> Result(List(#(String, BitArray)), String) {
-  let ptr_ref = branch_pointer_ref(branch)
-  case adapter.lookup(ptr_ref) {
-    Ok(Some(head_bytes)) -> {
-      use heads <- result.try(walk_head_chain(adapter, head_bytes, []))
-      let ns_refs =
-        list.filter_map(heads, fn(h) {
-          let #(_, _, ns_ref, _, _) = h
-          Ok(ns_ref)
-        })
-        |> list.unique
-      use ns_chunks <- result.try(
-        list.try_map(ns_refs, fn(r) { fetch_chunk(adapter, r) }),
-      )
-      let head_chunks =
-        list.map(heads, fn(h) {
-          let #(_, _, _, _, bytes) = h
-          #("chunk:" <> ref_hex(Ref(hash_bytes(bytes))), bytes)
-        })
-      let ns_entries =
-        list.map(ns_chunks, fn(pair) { #("chunk:" <> pair.0, pair.1) })
-      Ok(
-        list.flatten([
-          ns_entries,
-          head_chunks,
-          [#("pointer:" <> branch, head_bytes)],
-        ]),
-      )
-    }
-    Ok(None) -> Error("no such branch: " <> branch)
-    Error(error) -> Error(storage.describe_error(error))
-  }
-}
+// namespace snapshots. A puller walks all three off the wire by hex ref;
+// import verifies content chunks by hash and the pointer chunk by parsing.
+// The pointer ref is derivable from the branch name alone — a remote peer
+// can request it without negotiation.
 
 fn walk_head_chain(
   adapter: StorageAdapter,
@@ -325,17 +285,6 @@ fn walk_head_chain(
           }
       }
     }
-  }
-}
-
-fn fetch_chunk(
-  adapter: StorageAdapter,
-  ref: DefinitionRef,
-) -> Result(#(String, BitArray), String) {
-  case adapter.lookup(ref) {
-    Ok(Some(bytes)) -> Ok(#(ref_hex(ref), bytes))
-    Ok(None) -> Error("missing chunk: " <> ref_hex(ref))
-    Error(error) -> Error(storage.describe_error(error))
   }
 }
 

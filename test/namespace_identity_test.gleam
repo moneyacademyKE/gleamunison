@@ -5,6 +5,7 @@ import gleamunison/identity.{Ref, hash_bytes}
 import gleamunison/namespace
 import gleamunison/storage
 import gleeunit/should
+import namespace_transfer_support
 
 pub fn namespace_load_rehashes_bytes_test() {
   let adapter = storage.inmemory()
@@ -21,7 +22,7 @@ pub fn cross_branch_pointer_rejected_before_any_write_test() {
   let src = storage.inmemory()
   let dst = storage.inmemory()
   let assert Ok(_) = namespace.commit(src, "other", namespace.empty())
-  let assert Ok(chunks) = namespace.export_branch(src, "other")
+  let assert Ok(chunks) = namespace_transfer_support.export_chunks(src, "other")
   let wrong =
     list.map(chunks, fn(pair) {
       case pair.0 {
@@ -58,7 +59,7 @@ pub fn import_storage_failure_never_publishes_pointer_test() {
   let src = storage.inmemory()
   let dst = storage.inmemory()
   let assert Ok(_) = namespace.commit(src, "main", namespace.empty())
-  let assert Ok(chunks) = namespace.export_branch(src, "main")
+  let assert Ok(chunks) = namespace_transfer_support.export_chunks(src, "main")
   let ordered_pointer_first = list.reverse(chunks)
   let adapter =
     storage.StorageAdapter(..dst, insert: fn(ref, bytes) {

@@ -4,6 +4,7 @@ import gleamunison/identity.{Ref}
 import gleamunison/namespace
 import gleamunison/storage
 import gleeunit/should
+import namespace_transfer_support
 
 fn seed_adapter() -> storage.StorageAdapter {
   let adapter = storage.inmemory()
@@ -30,7 +31,7 @@ pub fn branch_round_trip_between_adapters_test() {
   // Far side has never heard of the branch.
   namespace.branch_head(dst, "main") |> should.be_error
 
-  let assert Ok(chunks) = namespace.export_branch(src, "main")
+  let assert Ok(chunks) = namespace_transfer_support.export_chunks(src, "main")
   let assert Ok(_) = namespace.import_branch(dst, chunks)
 
   let assert Ok(#(seq, ns_ref)) = namespace.branch_head(dst, "main")
@@ -50,7 +51,7 @@ pub fn import_refuses_tampered_chunk_test() {
   let dst = seed_adapter()
   let ns0 = namespace.empty()
   let assert Ok(_) = namespace.commit(src, "main", ns0)
-  let assert Ok(chunks) = namespace.export_branch(src, "main")
+  let assert Ok(chunks) = namespace_transfer_support.export_chunks(src, "main")
   let tampered = list_map_first(chunks, fn(pair) { #(pair.0, <<"tampered">>) })
   namespace.import_branch(dst, tampered) |> should.be_error
 }
