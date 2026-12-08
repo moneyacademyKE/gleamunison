@@ -22,7 +22,7 @@ pub fn stored_definition_wins_over_legacy_jet_hash_test() {
 
   let assert Ok(stored_beam) =
     compile.compile_definition(stored_def, stored_ref)
-  let _ = loader_ffi.unload_binary(stored_mod)
+  loader_ffi.unload_binary(stored_mod)
   let assert Ok(Nil) = loader_ffi.load_binary(stored_mod, stored_beam)
 
   let caller_ref = Ref(hash_bytes(<<"caller_of_stored_definition">>))
@@ -31,11 +31,11 @@ pub fn stored_definition_wins_over_legacy_jet_hash_test() {
   let caller_def = TermDef(term: caller_term, typ: ast.Builtin(ast.IntType))
   let assert Ok(caller_beam) =
     compile.compile_definition(caller_def, caller_ref)
-  let _ = loader_ffi.unload_binary(caller_mod)
+  loader_ffi.unload_binary(caller_mod)
   let assert Ok(Nil) = loader_ffi.load_binary(caller_mod, caller_beam)
 
   let result = loader_ffi.eval_module(caller_mod)
-  let _ = loader_ffi.unload_binary(stored_mod)
-  let _ = loader_ffi.unload_binary(caller_mod)
+  loader_ffi.unload_binary(stored_mod)
+  loader_ffi.unload_binary(caller_mod)
   result |> should.equal(Ok("42"))
 }

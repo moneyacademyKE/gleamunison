@@ -37,7 +37,7 @@ pub fn compile_only(
   ref: DefinitionRef,
 ) -> Result(BitArray, String) {
   let mod_name = module_name_for(ref)
-  let _ = unload_binary(mod_name)
+  unload_binary(mod_name)
   case compile_definition(def, ref) {
     Ok(beam) -> Ok(beam)
     Error(e) -> {

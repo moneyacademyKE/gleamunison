@@ -290,7 +290,7 @@ fn compile_and_load(
   def: ast.Definition,
   ref: DefinitionRef,
 ) -> Result(Nil, String) {
-  let _ = unload_binary(mod_name)
+  unload_binary(mod_name)
   case compile_definition(def, ref) {
     Error(e) -> {
       let compile.InternalError(reason) = e

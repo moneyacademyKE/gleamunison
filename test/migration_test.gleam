@@ -15,7 +15,7 @@ pub fn live_process_migration_test() {
   let assert Ok(beam) = compile.compile_definition(def, ref)
 
   // 2. Load it
-  let _ = loader_ffi.unload_binary(mod_name)
+  loader_ffi.unload_binary(mod_name)
   let assert Ok(Nil) = loader_ffi.load_binary(mod_name, beam)
 
   // 3. Create a closure that evaluates to calling the module
@@ -24,7 +24,7 @@ pub fn live_process_migration_test() {
   let assert "42" = res_str
 
   // 4. Unload the module (simulating remote node not having the code yet)
-  let assert Ok(Nil) = loader_ffi.unload_binary(mod_name)
+  loader_ffi.unload_binary(mod_name)
 
   // 5. Verify it fails now (module is unloaded)
   let assert Error(_) = loader_ffi.eval_module(mod_name)
@@ -36,5 +36,5 @@ pub fn live_process_migration_test() {
   let assert Ok("42") = loader_ffi.eval_module(mod_name)
 
   // Clean up
-  let _ = loader_ffi.unload_binary(mod_name)
+  loader_ffi.unload_binary(mod_name)
 }

@@ -146,7 +146,7 @@ unload_binary(Mod) ->
     code:purge(ModuleAtom),
     code:delete(ModuleAtom),
     code:purge(ModuleAtom),
-    {ok, nil}.
+    nil.
 
 %% @private Test helpers
 corrupt_handler_stack(Val) ->

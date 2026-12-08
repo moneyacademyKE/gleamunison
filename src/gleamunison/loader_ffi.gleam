@@ -18,9 +18,11 @@ pub fn string_to_binary(s: String) -> BitArray
 @external(erlang, "gleamunison_ffi", "load_binary")
 pub fn load_binary(mod_name: String, beam: BitArray) -> Result(Nil, String)
 
-/// Take a loaded module out of the code server again.
+/// Take a loaded module out of the code server. This cannot fail: the
+/// name is always an atom by the time it reaches purge and delete, and
+/// neither raises for an atom. A non-UTF-8 name raises badarg.
 @external(erlang, "gleamunison_ffi", "unload_binary")
-pub fn unload_binary(mod_name: String) -> Result(Nil, String)
+pub fn unload_binary(mod_name: String) -> Nil
 
 /// Call into a loaded module and read back its rendered result.
 @external(erlang, "gleamunison_repl_ffi", "eval_module")
