@@ -25,6 +25,11 @@ website/.vite/
 # local secrets (never commit)
 .env
 
+# agent task store (beads): claimed/lease timestamps mutate on every claim,
+# which would keep the tree dirty and the hourly release cron refusing to ship.
+# Tooling state, not source — same class as .bankai/ above.
+.beads/
+
 # scratch workspace (created on demand by scripts/watch_scratch.clj)
 scratch.lisp
 

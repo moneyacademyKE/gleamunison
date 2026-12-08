@@ -236,6 +236,12 @@ reason attached.
   because the tag is already public.
 - **`--force` can spend a version number on nothing.** It exists for the case
   where you want a release for a docs-only change; it is not wired into the cron.
+- **Local agent state is not a dirty tree.** `.beads/` is gitignored because a
+  claim writes a lease timestamp, which would otherwise keep `git status
+  --porcelain` non-empty and the hourly tick refusing to ship. The refusal is
+  correct — a real uncommitted edit must still stop a release — it was just
+  tripping on tooling state instead of source. `.bankai/` was already ignored
+  for the same reason.
 - **Hex publish failures are invisible to the script.** `gleam publish` happens
   in `publish.yml`, triggered by the release event. A Hex failure surfaces as a
   red CI run, not as a failed cron — and the tag would already be out.
