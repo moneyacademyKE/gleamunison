@@ -11,11 +11,18 @@
   (when-not value (swap! failures conj label)))
 (defn run [& args]
   (apply p/shell {:dir root :out :string :err :string :continue true} args))
-(defn changed-files []
-  (let [result (run "git" "diff" "--name-only" "HEAD")
-        untracked (run "git" "ls-files" "--others" "--exclude-standard")]
-    (concat (str/split-lines (:out result))
-            (str/split-lines (:out untracked)))))
+(defn changed-files
+  "Files differing from `ref`, plus untracked files. Fails loudly when `ref`
+  cannot be resolved: an unresolvable ref and a genuinely empty diff produce the
+  same empty stdout, and the first must not read as a clean scan."
+  [ref]
+  (let [result (run "git" "diff" "--name-only" ref)]
+    (when-not (zero? (:exit result))
+      (throw (ex-info "git diff could not resolve the base ref"
+                      {:ref ref :stderr (:err result)})))
+    (let [untracked (run "git" "ls-files" "--others" "--exclude-standard")]
+      (concat (str/split-lines (:out result))
+              (str/split-lines (:out untracked))))))
 (defn source-file? [path]
   (and (re-find #"\.(gleam|erl|clj|sh)$" path)
        (not (re-find #"(^|/)test/|_test\.(erl|gleam)$" path))))
@@ -33,7 +40,14 @@
     (check "whitespace-failure-is-not-masked" (not (zero? (:exit result)))))
   (fs/delete bad))
 
-(let [tracked (changed-files)]
+(def base-ref
+  "What the LOC scan compares against. On a CI pull-request checkout the working
+  tree is clean, so `git diff HEAD` is empty and the 500-LOC ceiling would pass
+  vacuously there. Point VERIFICATION_BASE_REF at the merge base in CI so the
+  scan sees the pull request's own files."
+  (or (System/getenv "VERIFICATION_BASE_REF") "HEAD"))
+
+(let [tracked (changed-files base-ref)]
   ;; The mechanism, not the repo's mood. A check that passes only while the
   ;; working tree happens to be dirty fails the moment the work is committed —
   ;; the opposite of what it is for. A throwaway repository proves the scan sees
@@ -53,6 +67,13 @@
              (and (str/includes? (:out dirty) "modified.gleam")
                   (str/includes? (:out untracked) "untracked.erl"))))
     (fs/delete-tree scratch))
+  ;; Control: an unresolvable base ref must be loud. Without the exit check,
+  ;; `git diff` against a bad ref returns empty stdout, and the ceiling scan
+  ;; would silently pass on nothing at all.
+  (check "bad-base-ref-fails-loudly"
+         (try (changed-files "no-such-ref-for-verification-contract")
+              false
+              (catch clojure.lang.ExceptionInfo _ true)))
   (let [exact (str (fs/create-temp-file {:prefix "verification-exact-500-" :suffix ".clj"}))]
     (spit exact (str (str/join "\n" (repeat 500 "x")) "\n"))
     (check "exactly-500-is-refused" (> (loc exact) 499))
