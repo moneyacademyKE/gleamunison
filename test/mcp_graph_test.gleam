@@ -1,5 +1,4 @@
 import gleam/list
-import gleam/result
 import gleam/string
 import gleamunison/mcp
 import gleamunison/mcp_session
@@ -26,28 +25,28 @@ fn test_state() -> mcp_session.SessionState {
 /// callers_of answers "who references this name?" from the datalog index.
 pub fn callers_of_finds_referrers_test() {
   let state = test_state()
-  let assert Ok(names) = mcp_session.callers_of(state, "one")
+  let names = mcp_session.callers_of(state, "one")
   list.contains(names, "inc") |> should.be_true
 }
 
 /// deps_of answers "what does this definition reference?" (in-corpus only).
 pub fn deps_of_lists_in_corpus_refs_test() {
   let state = test_state()
-  let assert Ok(names) = mcp_session.deps_of(state, "inc2")
+  let names = mcp_session.deps_of(state, "inc2")
   list.contains(names, "inc") |> should.be_true
 }
 
 /// defs_by_kind filters the index by kind.
 pub fn defs_by_kind_terms_test() {
   let state = test_state()
-  let assert Ok(names) = mcp_session.defs_by_kind(state, "term")
+  let names = mcp_session.defs_by_kind(state, "term")
   list.contains(names, "inc") |> should.be_true
 }
 
 /// Unknown name: empty result, not an error.
 pub fn callers_of_unknown_is_empty_test() {
   let state = test_state()
-  let assert Ok(names) = mcp_session.callers_of(state, "nope-no-such-def")
+  let names = mcp_session.callers_of(state, "nope-no-such-def")
   names |> should.equal([])
 }
 
@@ -68,20 +67,18 @@ pub fn graph_queries_do_not_evaluate_datalog_test() {
   let state = test_state()
   let #(callers, deps, kinds, evaluations) = case
     count_index_evaluations(fn() {
-      use callers <- result.try(mcp_session.callers_of(state, "one"))
-      use deps <- result.try(mcp_session.deps_of(state, "inc2"))
-      use kinds <- result.try(mcp_session.defs_by_kind(state, "term"))
-      Ok([callers, deps, kinds])
+      let callers = mcp_session.callers_of(state, "one")
+      let deps = mcp_session.deps_of(state, "inc2")
+      let kinds = mcp_session.defs_by_kind(state, "term")
+      #(callers, deps, kinds)
     })
   {
-    #(Ok([callers, deps, kinds]), evaluations) -> #(
+    #(#(callers, deps, kinds), evaluations) -> #(
       callers,
       deps,
       kinds,
       evaluations,
     )
-    #(Error(_), _) -> panic as "graph query failed"
-    #(Ok(_), _) -> panic as "unexpected graph result shape"
   }
   callers |> should.equal(["inc"])
   deps |> should.equal(["inc"])
@@ -101,10 +98,10 @@ pub fn graph_results_preserve_order_and_deduplication_test() {
   let assert Ok(#(_, state)) =
     mcp_session.eval_source(mcp_session.boot(), source)
   mcp_session.callers_of(state, "target")
-  |> should.equal(Ok(["repeat", "alpha", "zeta"]))
+  |> should.equal(["repeat", "alpha", "zeta"])
   mcp_session.deps_of(state, "repeat")
-  |> should.equal(Ok(["pair", "target"]))
-  let assert Ok(terms) = mcp_session.defs_by_kind(state, "term")
+  |> should.equal(["pair", "target"])
+  let terms = mcp_session.defs_by_kind(state, "term")
   let fixture_names = ["target", "zeta", "alpha", "repeat"]
   list.filter(terms, list.contains(fixture_names, _))
   |> should.equal(["repeat", "alpha", "zeta", "target"])

@@ -41,11 +41,10 @@ fn session(
   mcp_session.from_parts(cache, defs)
 }
 
-fn names_or_err(result: Result(List(String), String)) -> String {
-  case result {
-    Ok([]) -> "(none)"
-    Ok(names) -> string.join(names, "\n")
-    Error(err) -> "index error: " <> err
+fn names_or_err(names: List(String)) -> String {
+  case names {
+    [] -> "(none)"
+    names -> string.join(names, "\n")
   }
 }
 

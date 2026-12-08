@@ -344,7 +344,7 @@ fn tools(state: SessionState) -> List(Tool) {
       description: "Substring search over definition names and bodies",
       handler: fn(args) {
         use query <- result.try(mcp_tools.string_arg(args, "query"))
-        search_definitions(state, query)
+        Ok(search_definitions(state, query))
       },
     ),
     Tool(
@@ -366,7 +366,7 @@ fn tools(state: SessionState) -> List(Tool) {
 fn names_tool(
   name: String,
   argument: String,
-  query: fn(String) -> Result(List(String), String),
+  query: fn(String) -> List(String),
 ) -> Tool {
   let description = case name {
     "callers_of" -> "List definitions that reference the given name"
@@ -375,32 +375,23 @@ fn names_tool(
   }
   Tool(name:, description:, handler: fn(args) {
     use value <- result.try(mcp_tools.string_arg(args, argument))
-    result.map(query(value), mcp_tools.names_json)
+    Ok(mcp_tools.names_json(query(value)))
   })
 }
 
 /// Callers of a name: every visible definition with a dependency edge to it.
-pub fn callers_of(
-  state: SessionState,
-  name: String,
-) -> Result(List(String), String) {
-  Ok(codebase_graph.callers_of(visible_entries(state), name))
+pub fn callers_of(state: SessionState, name: String) -> List(String) {
+  codebase_graph.callers_of(visible_entries(state), name)
 }
 
 /// Dependencies of a definition: in-corpus names its body references.
-pub fn deps_of(
-  state: SessionState,
-  name: String,
-) -> Result(List(String), String) {
-  Ok(codebase_graph.deps_of(visible_entries(state), name))
+pub fn deps_of(state: SessionState, name: String) -> List(String) {
+  codebase_graph.deps_of(visible_entries(state), name)
 }
 
 /// Definitions filtered by kind (term, type, ability, type-alias).
-pub fn defs_by_kind(
-  state: SessionState,
-  kind: String,
-) -> Result(List(String), String) {
-  Ok(codebase_graph.defs_by_kind(visible_entries(state), kind))
+pub fn defs_by_kind(state: SessionState, kind: String) -> List(String) {
+  codebase_graph.defs_by_kind(visible_entries(state), kind)
 }
 
 fn get_definition(state: SessionState, name: String) -> Result(String, String) {
@@ -410,11 +401,8 @@ fn get_definition(state: SessionState, name: String) -> Result(String, String) {
   }
 }
 
-fn search_definitions(
-  state: SessionState,
-  query: String,
-) -> Result(String, String) {
-  Ok(mcp_search.hits_json(search(state, query)))
+fn search_definitions(state: SessionState, query: String) -> String {
+  mcp_search.hits_json(search(state, query))
 }
 
 pub type SearchHit =

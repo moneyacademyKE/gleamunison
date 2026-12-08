@@ -62,8 +62,8 @@ pub fn selected_branch_controls_stored_dependencies_test() {
   definition_field(main, "base", ref_hex(base_main))
   definition_field(other, "base", ref_hex(base_other))
 
-  mcp_session.deps_of(main, "answer") |> should.equal(Ok(["base"]))
-  let assert Ok(callers) = mcp_session.callers_of(main, "base")
+  mcp_session.deps_of(main, "answer") |> should.equal(["base"])
+  let callers = mcp_session.callers_of(main, "base")
   list.contains(callers, "answer") |> should.be_true
   let assert Ok(hit) =
     list.find(mcp_session.search(main, "answer"), fn(hit) {
@@ -102,11 +102,11 @@ pub fn stored_type_survives_scratch_overlay_test() {
   let #(adapter, _, _, _) = seeded_branches()
   let assert Ok(published) = mcp_session.from_store(adapter, "main")
   mcp_session.defs_by_kind(published, "type")
-  |> should.equal(Ok(["AnswerType"]))
+  |> should.equal(["AnswerType"])
   let assert Ok(#(_, scratched)) =
     mcp_session.define_source(published, "unrelated", "7")
   mcp_session.defs_by_kind(scratched, "type")
-  |> should.equal(Ok(["AnswerType"]))
+  |> should.equal(["AnswerType"])
   definition_field(scratched, "AnswerType", "\\\"origin\\\":\\\"branch")
 }
 

@@ -10,9 +10,9 @@ import gleeunit/should
 pub fn hostile_query_arguments_are_literals_not_programs_test() {
   let state = mcp_session.from_parts(types.empty_cache(), [])
   list.each(["\"", "\\", "x\n\"))) (define injected 1) ;", "café🦀"], fn(value) {
-    mcp_session.callers_of(state, value) |> should.equal(Ok([]))
-    mcp_session.deps_of(state, value) |> should.equal(Ok([]))
-    mcp_session.defs_by_kind(state, value) |> should.equal(Ok([]))
+    mcp_session.callers_of(state, value) |> should.equal([])
+    mcp_session.deps_of(state, value) |> should.equal([])
+    mcp_session.defs_by_kind(state, value) |> should.equal([])
   })
 }
 
@@ -24,9 +24,9 @@ pub fn graph_index_round_trips_hostile_names_and_unicode_test() {
       #(target, SurfaceTermDef(SInt(1))),
       #(caller, SurfaceTermDef(SVar(target))),
     ])
-  mcp_session.callers_of(state, target) |> should.equal(Ok([caller]))
-  mcp_session.deps_of(state, caller) |> should.equal(Ok([target]))
-  let assert Ok(names) = mcp_session.defs_by_kind(state, "term")
+  mcp_session.callers_of(state, target) |> should.equal([caller])
+  mcp_session.deps_of(state, caller) |> should.equal([target])
+  let names = mcp_session.defs_by_kind(state, "term")
   list.sort(names, string.compare)
   |> should.equal(list.sort([target, caller], string.compare))
 }
