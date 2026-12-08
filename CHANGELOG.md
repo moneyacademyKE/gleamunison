@@ -2,6 +2,30 @@
 
 ---
 
+## What's New in v3.33.0 (2026-12-08)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Changed
+
+- **http** — one owner for the request deadline (`23aebb5`)
+- **ceilings** — build refusal sentences from the const that owns the number (`524e0d9`)
+
+### Tests
+
+- **verification** — give the LOC scan an explicit base ref (bk-f68f) (`b719e9b`)
+- **ci-contract** — enforce battery-list parity between CI and the owner gate list (bk-f68f) (`05b2c26`)
+
+### Housekeeping
+
+- **scripts** — add lsp-stdio and verification-contract to the owner gate list (bk-f68f) (`4afb427`)
+
+### CI
+
+- **test** — run the verification contract in the gate-batteries job (bk-f68f) (`62f4705`)
+
 ## What's New in v3.32.0 (2026-12-08)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
