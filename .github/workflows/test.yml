@@ -168,3 +168,5 @@ jobs:
         run: bb scripts/test_parser.clj
       - name: "playbook-runner: crash, timeout and success classification"
         run: bb scripts/test_playbook_runner.clj
+      - name: "verification-contract: diff-check is strict, LOC ceiling is real"
+        run: bb scripts/test_verification_contract.clj
