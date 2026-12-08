@@ -19,7 +19,7 @@ import gleamunison/prompt
 import gleamunison/schema_printer
 import gleamunison/storage.{type StorageAdapter}
 
-const max_attempts = 8
+pub const max_attempts = 8
 
 pub const max_prompt_bytes = 65_536
 
@@ -130,7 +130,10 @@ fn prepare(
 fn validate_plan(plan: Plan) -> Result(Nil, String) {
   use Nil <- result.try(case plan.max_attempts {
     n if n < 1 || n > max_attempts ->
-      Error("generation attempts must be between 1 and 8")
+      Error(
+        "generation attempts must be between 1 and "
+        <> int.to_string(max_attempts),
+      )
     _ -> Ok(Nil)
   })
   use Nil <- result.try(case string.trim(plan.template) {

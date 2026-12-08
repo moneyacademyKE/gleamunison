@@ -319,6 +319,30 @@ pub fn patch_reports_dependents_without_rewriting_stored_code_test() {
   })
 }
 
+/// The refusal names the bound its own const owns. Raise `max_attempts`
+/// without touching the sentence and this fails.
+pub fn attempts_ceiling_refusal_names_the_owned_bound_test() {
+  with_store(fn(adapter, root) {
+    let plan =
+      generation_loop.Plan(
+        template: "generate {{signature}}",
+        variables: [],
+        signature: text_to_text(),
+        max_attempts: generation_loop.max_attempts + 1,
+        target: None,
+      )
+    let assert Error(message) =
+      generate_and_publish(adapter, root, "factory", False, plan, fn(_) {
+        panic as "an over-ceiling plan must not call the generator"
+      })
+    message
+    |> should.equal(
+      "generation attempts must be between 1 and "
+      <> int.to_string(generation_loop.max_attempts),
+    )
+  })
+}
+
 fn text_to_text() -> ast.Type {
   ast.Fn(
     params: [ast.Builtin(ast.TextType)],
