@@ -53,12 +53,26 @@
         (zero? attempts) false
         :else (do (Thread/sleep 100) (recur port (dec attempts)))))
 
-(defn lifecycle-probe [label port]
-  (let [proc (process {:dir installed-dir :out :inherit :err :inherit}
+;; Kernel-assigned, the same technique free_port/0 uses in the test suite
+;; (bind on 0, read the port, release it). A fixed port lets a leftover server
+;; from a crashed run answer the probe, so the lifecycle assertion would pass
+;; against a process this script never started.
+(defn free-port []
+  (with-open [s (java.net.ServerSocket. 0)]
+    (.getLocalPort s)))
+
+(defn lifecycle-probe [label]
+  (let [port (free-port)
+        proc (process {:dir installed-dir :out :inherit :err :inherit}
                       "./gleamunison_escript" "server" (str port))
-        up (wait-port port 100)]
+        up (wait-port port 100)
+        ;; A stranger listening on the allocated port would satisfy wait-port
+        ;; while our server had already exited, so the process has to be alive
+        ;; too.
+        alive? (.isAlive (:proc proc))]
     (destroy proc)
-    (check (str label "-starts-and-stops") up (str "port=" port))))
+    (check (str label "-starts-and-stops") (and up alive?)
+           (str "port=" port " up=" up " alive=" alive?))))
 
 ;; --- 1: build and install the previous release ------------------------------
 (println "INFO building previous release" prev-tag "in a detached worktree...")
@@ -93,7 +107,7 @@
   (check "previous-is-not-current"
          (not= (toml-version) (str/trim (:out v)))
          (str "version-out=" (str/trim (:out v)))))
-(lifecycle-probe "previous-release" 18431)
+(lifecycle-probe "previous-release")
 
 ;; --- 3: upgrade --------------------------------------------------------------
 (fs/copy installed (str sandbox "/gleamunison-prev-backup"))
@@ -109,7 +123,7 @@
   ;; A bump here is the gate that forces an explicit migration step.
   (check "schema-version-unchanged" (= "1" (str/trim (:out sv)))
          (str "schema-version=" (str/trim (:out sv)))))
-(lifecycle-probe "upgraded-release" 18432)
+(lifecycle-probe "upgraded-release")
 
 ;; --- 4: failed upgrade is detected -------------------------------------------
 (spit installed "corrupt-not-a-real-escript")
@@ -131,7 +145,7 @@
          (and (zero? (:exit help))
               (not= (toml-version) (str/trim (:out v))))
          (str "version-out=" (str/trim (:out v)))))
-(lifecycle-probe "rolled-back-release" 18433)
+(lifecycle-probe "rolled-back-release")
 
 ;; --- 6: ops doc covers drain + hot-loading limits ------------------------------
 (let [doc (str repo "/docs/operations/upgrade-and-rollback.md")
