@@ -2,6 +2,17 @@
 
 ---
 
+## What's New in v3.35.0 (2026-12-08)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Changed
+
+- **mcp_session** — graph readers return plain lists (bk-9c25) (`2d8694c`)
+- **namespace** — move the branch chunk exporter to test support (bk-d0e5) (`32a017b`)
+
 ## What's New in v3.34.0 (2026-12-08)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
