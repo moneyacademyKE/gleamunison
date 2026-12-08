@@ -96,6 +96,12 @@ jobs:
         # the probe out and fails if the answer changes.
         run: bb scripts/test_release_lock.clj
 
+      - name: Ship-script refusal is legible
+        # The cron keeps stdout only, so a refusal written solely to stderr is
+        # a refusal nobody reads. Four consecutive hourly ticks recorded exit 1
+        # with no reason before this gate existed.
+        run: bb scripts/test_ship_release_io.clj
+
   # The artifact is built before this job, so the real stdio pump is
   # exercised against the same BEAMs CI packages. The lsp-stdio probe runs
   # immediately after the diff gate above.

@@ -52,12 +52,21 @@
 ;; evidence available" when ProcessHandle answers the question portably. The
 ;; decision now lives in scripts/release_lock.clj, where it is a pure function
 ;; with a test that fails when the probe is faked out.
-(def lock-file (str repo "/.git/ship_release.lock"))
+;; The path is overridable so a test can plant a lock without racing the real
+;; hourly cron for the one lock file it owns.
+(def lock-file (or (System/getenv "SHIP_RELEASE_LOCK")
+                   (str repo "/.git/ship_release.lock")))
 
 (defn say [& xs] (println (apply str xs)))
 
 (defn die! [code fmt & xs]
-  (binding [*out* *err*] (println (apply format fmt xs)))
+  ;; Say it on *both* streams, stdout first. The unattended scheduler that runs
+  ;; this keeps stdout only, so a reason written solely to stderr is a reason
+  ;; nobody reads: four consecutive hourly ticks recorded exit 1 with an empty
+  ;; explanation. stderr stays because a human at a terminal expects errors there.
+  (let [msg (apply format fmt xs)]
+    (say "ship_release: " msg)
+    (binding [*out* *err*] (println msg)))
   (System/exit code))
 
 (defn sh
@@ -160,6 +169,7 @@
    ["artifact"         "bash scripts/test_artifact.sh"]
    ["release-contract" "bb scripts/test_release_contract.clj"]
    ["ci-contract"      "bb scripts/test_ci_contract.clj"]
+   ["ship-io"          "bb scripts/test_ship_release_io.clj"]
    ["release-lock"     "bb scripts/test_release_lock.clj"]])
 
 (defn run-gates!

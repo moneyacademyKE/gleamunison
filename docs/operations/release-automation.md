@@ -101,12 +101,13 @@ Verified live, not assumed:
   lane only posts non-blank output. A real ship posts the gate table and the
   release URL.
 
-## 4. Bugs the rehearsal found that reading would not
+## 4. Bugs that running found, and reading would not
 
 The script was rehearsed against a throwaway clone plus a throwaway bare remote
 plus a stub `gh` that records its arguments — never the real repo, never the real
-GitHub. Four real defects fell out, each of which would have killed the first
-scheduled release:
+GitHub. Six real defects fell out, each of which would have killed the first
+scheduled release. The last one was found by the cron itself, in production,
+after it went live — the only kind of evidence a rehearsal cannot produce:
 
 1. **`%h\t%s` lost its tab to the shell.** Tokenized as `%ht%s`, the backslash
    never reached git, so the log came back empty and the script announced
@@ -139,6 +140,18 @@ scheduled release:
    back to the `/proc` check turns "dead pid, fresh lock" green when it must be
    red.
 
+6. **A refusal that nobody could read.** `die!` wrote its reason to `*err*`
+   only. The unattended scheduler that fires the hourly cron keeps **stdout**
+   only, so the recorded tick was `exit 1` with an empty output field — four
+   times in a row, while the reason sat in a stream that was thrown away. A red
+   tick with no reason is worse than a red tick with a wrong reason: the first
+   teaches you to ignore red. `die!` now says its reason on stdout *and* keeps
+   the stderr copy a terminal user expects. `scripts/test_ship_release_io.clj`
+   is 6 checks and is proved red against the old script
+   (`SHIP_RELEASE_SCRIPT=build/ship_old.clj`), where checks 2 and 3 fail exactly
+   as production did. It refuses to assert *which* guard fires — that order is
+   policy, and a test that pins it goes red when you edit an unrelated file.
+
 Plus one legibility fix: a checkout with no upstream reported an empty
 behind-count and refused to ship with a blank number in the sentence.
 
@@ -169,19 +182,23 @@ green on `964b4a0` and on the commit before it. The script itself reports
 *"nothing to ship"* here, correctly: the last four commits touch `scripts/` and
 `docs/`, not `src/`, `test/` or `gleam.toml`.
 
-**Real cron tick** — the first tick that actually fired (after the lock fix,
-against a tree left dirty by that very work) exited 1 and said so:
-`gleamunison-release failed (exit 1): ship_release: /Users/moe/gleamunison`.
-That is `guard-tree-clean!` doing its job on an uncommitted working copy, not a
-lock fault — and it is the first evidence that the schedule reaches the script
-at all, and that a refusal surfaces in the chat instead of vanishing.
+**Real cron tick, shipped.** Two ticks then did the whole job unattended:
+`v3.30.0` (tag on `9fb6b16`) and `v3.31.0` (tag on `0664cc1`), both cut by
+`scripts/ship_release.clj` rather than by hand, both with a GitHub release and
+a Hex package (`3.31.0` is the current stable). The rehearsal argument is
+settled — the schedule ships.
+
+**Real cron tick, refused.** Ticks either side of those two exited 1 with an
+**empty** output field. That was the fourth defect below: `die!` spoke only to
+stderr and the scheduler keeps stdout, so the cron went red four times with no
+reason attached.
 
 ## 6. Residual risk, stated plainly
 
-- **The first real scheduled ship is still unproven.** Every path has been
-  rehearsed against a clone, but no cron tick has yet produced a genuine
-  `v3.30.0` on GitHub and Hex. The first hour with a `src/` change and a clean
-  tree is the real test.
+- **The cron is proven for the happy path, not for the recovery path.** Two
+  unattended ships landed end to end. A tick that dies *between* `git push
+  origin v<x>` and `gh release create` has still never been rehearsed, and
+  cannot be automated away — the tag is public by then.
 - **`gh` auth is now checked up front, but the token can still expire between
   the check and the release call.** `guard-gh-ready!` narrows the window from
   "minutes and a pushed tag" to "seconds", it does not close it. `--dry-run`
