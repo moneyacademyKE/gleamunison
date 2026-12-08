@@ -160,6 +160,12 @@ describe_error(error, {capability_denied, Ability, Op}, _Stacktrace) ->
         "capability ~s operation ~p denied by the active capability frame",
         [Ability, Op]
     ));
+%% A Db backend failure arrives as a sentence already (db.gleam renders the
+%% operation name and the store's reason), so the user gets that sentence
+%% and not the raise term or the stack. A closed store is a routine
+%% condition, not a bug in the user's definition.
+describe_error(error, {db_failed, Msg}, _Stacktrace) when is_binary(Msg) ->
+    <<"db operation failed: ", Msg/binary>>;
 %% An unexpected raise inside a user definition is a bug in that definition,
 %% and the stacktrace is the information. It stays.
 describe_error(Class, Reason, Stacktrace) ->

@@ -20,4 +20,9 @@ described_errors_test() ->
     %% stays the generic report rather than being silently coerced.
     Raw = gleamunison_repl_ffi:describe_error(error, {llm_failed, not_a_sentence}, []),
     true = binary:match(Raw, <<"{llm_failed,not_a_sentence}">>) =/= nomatch,
+    Db = gleamunison_repl_ffi:describe_error(
+        error, {db_failed, <<"transact: store is closed">>}, []
+    ),
+    true = binary:match(Db, <<"db operation failed: transact: store is closed">>) =/= nomatch,
+    nomatch = binary:match(Db, <<"{db_failed">>),
     ok.

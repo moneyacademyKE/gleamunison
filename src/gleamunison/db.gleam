@@ -3,7 +3,8 @@
 
 import gleam/dict.{type Dict}
 import gleam/dynamic.{type Dynamic}
-import gleam/string
+import gleam/int
+import gleam/list
 import gleamunison/effects.{type OpHandler, ability_key}
 import gleamunison/identity.{type DefinitionRef}
 
@@ -27,8 +28,11 @@ fn get(entity: Dynamic, attribute: Dynamic) -> Result(Dynamic, String)
 @external(erlang, "gleamunison_app_db", "find")
 fn find(attribute: Dynamic, value: Dynamic) -> Result(Dynamic, String)
 
+/// Never returns. The host raises `{db_failed, Reason}` so a store failure
+/// reaches the evaluator as a named term, which `describe_error` renders as
+/// a sentence. Gleam has no never type, so the declaration is `Nil`.
 @external(erlang, "gleamunison_app_db", "raise")
-fn raise(reason: String) -> Dynamic
+fn raise(reason: String) -> Nil
 
 pub fn operations() -> Dict(Int, OpHandler) {
   dict.from_list([
@@ -47,10 +51,19 @@ fn binary_operation(
       [first, second] ->
         case operation(first, second) {
           Ok(value) -> continue(value)
-          Error(reason) -> raise(name <> ": " <> reason)
+          Error(reason) -> {
+            raise(name <> ": " <> reason)
+            dynamic.nil()
+          }
         }
-      _ ->
-        raise(name <> ": expected two arguments, got " <> string.inspect(args))
+      _ -> {
+        raise(
+          name
+          <> ": expected two arguments, got "
+          <> int.to_string(list.length(args)),
+        )
+        dynamic.nil()
+      }
     }
   }
 }
