@@ -141,6 +141,11 @@
 (run-gate "dashboard-safety" ["bun" "scripts/test_dashboard_safety.mjs"])
 (run-gate "parser" ["bb" "scripts/test_parser.clj"])
 (run-gate "playbook-runner" ["bb" "scripts/test_playbook_runner.clj"])
+;; lsp-stdio ran only in the CI gate job, and verification-contract ran nowhere
+;; at all. Both were absent from this owner list, which the workflow comment
+;; names as the owner of the full battery list (bk-f68f).
+(run-gate "lsp-stdio" ["bb" "scripts/test_lsp_stdio.clj"])
+(run-gate "verification-contract" ["bb" "scripts/test_verification_contract.clj"])
 (let [loc (loc-gate)]
   (swap! results conj loc)
   (println (format "  -> exit=%d %s" (:exit loc) (:tail loc))))
