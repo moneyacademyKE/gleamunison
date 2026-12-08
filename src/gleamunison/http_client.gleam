@@ -8,6 +8,10 @@ pub opaque type HttpResponse {
   HttpResponse(status: Int, headers: List(#(String, String)), body: BitArray)
 }
 
+/// The one owner of the request deadline. A caller asking for more is clamped
+/// here rather than refused, so the transport never hides a second opinion.
+pub const max_timeout_ms = 180_000
+
 pub fn status(resp: HttpResponse) -> Int {
   resp.status
 }
@@ -64,7 +68,7 @@ pub fn request(
   headers: List(#(String, String)),
   body: BitArray,
 ) -> Result(HttpResponse, HttpError) {
-  request_with_options(method, url, headers, body, 180_000, None)
+  request_with_options(method, url, headers, body, max_timeout_ms, None)
 }
 
 pub fn request_with_options(
@@ -82,7 +86,7 @@ pub fn request_with_options(
     })
   let timeout = case timeout_ms {
     n if n < 1 -> 1
-    n if n > 180_000 -> 180_000
+    n if n > max_timeout_ms -> max_timeout_ms
     n -> n
   }
   case

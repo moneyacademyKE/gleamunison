@@ -60,6 +60,23 @@ pub fn request_timeout_is_bounded_on_loopback_test() {
   let assert True = reason == "request_timeout"
 }
 
+pub fn request_timeout_above_the_ceiling_is_clamped_not_refused_test() {
+  // The ceiling is http_client.max_timeout_ms. A caller asking for more is
+  // clamped and the request proceeds; it must never come back as a refusal.
+  let assert Ok(port) = start_echo_server()
+  let url = "http://127.0.0.1:" <> int.to_string(port) <> "/clamped"
+  let assert Ok(resp) =
+    http_client.request_with_options(
+      "GET",
+      url,
+      [],
+      <<>>,
+      http_client.max_timeout_ms + 1,
+      None,
+    )
+  let assert True = http_client.status(resp) == 200
+}
+
 pub fn cancelled_request_never_starts_transport_test() {
   let token = cancellation.new()
   cancellation.cancel(token)

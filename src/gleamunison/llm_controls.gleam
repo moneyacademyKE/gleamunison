@@ -6,8 +6,7 @@ import gleam/int
 import gleam/list
 import gleam/result
 import gleam/string
-
-const default_timeout_ms = 180_000
+import gleamunison/http_client
 
 pub type EnvLookup =
   fn(String) -> Result(String, Nil)
@@ -53,7 +52,11 @@ pub fn resolve(
   let url = env_or(env, url_var, url_default)
   let model = env_or(env, model_var, model_default)
   let timeout_text =
-    env_or(env, "LLM_HTTP_TIMEOUT_MS", int.to_string(default_timeout_ms))
+    env_or(
+      env,
+      "LLM_HTTP_TIMEOUT_MS",
+      int.to_string(http_client.max_timeout_ms),
+    )
   use timeout_ms <- result.try(
     int.parse(timeout_text)
     |> result.replace_error("settings: invalid LLM_HTTP_TIMEOUT_MS"),
@@ -80,7 +83,10 @@ pub fn validate(
   effort: String,
 ) -> Result(Nil, String) {
   case
-    tokens < 1 || tokens > 131_072 || timeout_ms < 1 || timeout_ms > 180_000
+    tokens < 1
+    || tokens > 131_072
+    || timeout_ms < 1
+    || timeout_ms > http_client.max_timeout_ms
   {
     True -> Error("settings: max_tokens and timeout must be within bounds")
     False ->

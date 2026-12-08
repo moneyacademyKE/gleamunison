@@ -1,9 +1,12 @@
 -module(gleamunison_http_client).
 -export([request_with_options/6]).
 
+%% The deadline ceiling is owned by http_client.max_timeout_ms, which clamps
+%% before this call; the guard here only rejects a non-integer or non-positive
+%% timeout, so the transport keeps no second, unreachable opinion about it.
 request_with_options(Method, Url, Headers, Body, TimeoutMs, Cancellation)
     when is_binary(Method), is_binary(Url), is_integer(TimeoutMs),
-         TimeoutMs > 0, TimeoutMs =< 180000 ->
+         TimeoutMs > 0 ->
     %% httpc lives in the inets application and HTTPS needs ssl; neither is
     %% auto-started in escript/`gleam run` mode. Idempotent when running.
     application:ensure_all_started(ssl),
