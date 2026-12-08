@@ -2,6 +2,27 @@
 
 ---
 
+## What's New in v3.32.0 (2026-12-08)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Fixed
+
+- **release** — test the ship script without shipping, and stop dropping commits from the changelog (`299f74d`)
+- **release** — a refusal the scheduler can actually read (`1f650dd`)
+- **db** — render a store failure as a sentence (bk-50e2) (`816f947`)
+
+### Changed
+
+- **loader** — unload_binary returns Nil, not a Result that cannot fail (bk-90c5) (`4e0161a`)
+- **config** — delete the always-empty CLI override tier (bk-1beb) (`5954ef2`)
+
+### CI
+
+- stop fanning the scarce macOS runner across every OTP (`839d877`)
+
 ## What's New in v3.31.0 (2026-12-08)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
