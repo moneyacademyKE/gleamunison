@@ -117,5 +117,62 @@
        ;; Control: if str/includes? were broken, the asset checks above would
        ;; all pass vacuously. This asserts the detector still detects.
        (str/includes? publish-workflow "gleam publish --yes"))
+
+;; --- battery list parity (bk-f68f) ------------------------------------------
+;; The workflow comment names verify_production_boundaries.clj as "the owner of
+;; the full battery list" and orders humans to "keep the two lists in step".
+;; That comment was the only governor, and it was already wrong twice:
+;; test_lsp_stdio.clj ran in CI but was absent from the owner list, and
+;; test_verification_contract.clj ran in neither. A comment cannot enforce
+;; anything, so this asserts the parity mechanically, in both directions.
+(def boundaries-script
+  (slurp (str root "/scripts/verify_production_boundaries.clj")))
+
+(defn batteries-on
+  "Batteries named on the lines selected by pred, as bare script basenames."
+  [lines pred]
+  (->> lines
+       (filter pred)
+       (mapcat #(re-seq #"scripts/(test_[a-z0-9_]+\.(?:clj|sh))" %))
+       (map second)
+       set))
+
+(def gate-batteries-job
+  ;; Bound at the next top-level job key rather than at end of file: a job added
+  ;; after this one must not be silently folded into the parity scan.
+  (or (second (re-find #"(?ms)^  gate-batteries:\n(.*?)(?=^  [a-z][a-z0-9-]*:\s*$|\z)"
+                       test-workflow))
+      ""))
+
+(def ci-batteries
+  (batteries-on (str/split-lines gate-batteries-job) #(re-find #"^\s+run:" %)))
+
+(def owner-batteries
+  (batteries-on (str/split-lines boundaries-script) #(str/includes? % "(run-gate")))
+
+;; Deliberate exceptions, each with a reason. A battery present in one list and
+;; not the other must be named here; otherwise the two lists have drifted.
+(def ci-only-batteries
+  "CI batteries deliberately absent from the owner gate list. Empty: every
+  battery the PR job runs is also a local gate."
+  #{})
+
+(def owner-only-batteries
+  "Owner-list gates deliberately absent from the CI gate-batteries job. These
+  need a built escript or are release-time only; the job comment says it runs
+  the ones the other jobs do not cover."
+  #{"test_artifact.sh" "test_release_contract.clj" "test_upgrade_rollback.clj"})
+
+(check "battery-parity-control-sees-both-lists-non-empty"
+       (and (seq ci-batteries) (seq owner-batteries)))
+(check "battery-parity-every-ci-battery-is-an-owner-gate"
+       (empty? (remove #(or (contains? owner-batteries %)
+                            (contains? ci-only-batteries %))
+                       ci-batteries)))
+(check "battery-parity-every-owner-gate-is-in-ci-or-allowlisted"
+       (empty? (remove #(or (contains? ci-batteries %)
+                            (contains? owner-only-batteries %))
+                       owner-batteries)))
+
 (println "ci-contract:" (count @failures) "failures")
 (when (seq @failures) (System/exit 1))
