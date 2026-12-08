@@ -1,4 +1,6 @@
 import gleam/dict
+import gleam/int
+import gleam/list
 import gleam/option.{Some}
 import gleam/string
 import gleamunison/dynamic_ffi.{to_dynamic}
@@ -84,4 +86,24 @@ pub fn request_rejects_non_string_variables_test() {
     ])
   let assert Error(message) = generation_request.plan(args)
   string.contains(message, "variables must be a string map") |> should.be_true
+}
+
+/// The refusal names the bound its own const owns. Raise
+/// `max_signature_params` without touching the sentence and this fails.
+pub fn signature_ceiling_refusal_names_the_owned_bound_test() {
+  let params =
+    list.repeat("int", generation_request.max_signature_params + 1)
+    |> string.join(", ")
+  let args =
+    dict.from_list([
+      #("template", to_dynamic("generate")),
+      #("signature", to_dynamic("(" <> params <> ") -> int")),
+    ])
+  let assert Error(message) = generation_request.plan(args)
+  message
+  |> should.equal(
+    "agent_generate: function signature exceeds "
+    <> int.to_string(generation_request.max_signature_params)
+    <> " parameters",
+  )
 }

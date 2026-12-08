@@ -4,6 +4,7 @@
 import gleam/dict.{type Dict}
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
+import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
@@ -11,6 +12,11 @@ import gleam/string
 import gleamunison/ast
 import gleamunison/generation_loop
 import gleamunison/mcp_tools
+
+/// The signature arity ceiling. One owner: the bound check and the refusal
+/// sentence both read it, so raising the limit cannot leave the sentence
+/// advertising a bound it no longer enforces.
+pub const max_signature_params = 8
 
 const allowed_fields = [
   "template", "variables", "signature", "max_attempts", "target",
@@ -121,10 +127,14 @@ fn signature_type(text: String) -> Result(ast.Type, String) {
     Ok(#(parameters, result_text)) -> {
       use inputs <- result.try(parameter_types(parameters))
       use output <- result.try(signature_type(result_text))
-      case list.length(inputs) <= 8 {
+      case list.length(inputs) <= max_signature_params {
         True -> Ok(ast.Fn(inputs, output, ast.Required([])))
         False ->
-          Error("agent_generate: function signature exceeds 8 parameters")
+          Error(
+            "agent_generate: function signature exceeds "
+            <> int.to_string(max_signature_params)
+            <> " parameters",
+          )
       }
     }
   }
