@@ -170,6 +170,8 @@
    ["release-contract" "bb scripts/test_release_contract.clj"]
    ["ci-contract"      "bb scripts/test_ci_contract.clj"]
    ["ship-io"          "bb scripts/test_ship_release_io.clj"]
+   ["ship-load"        "bb scripts/test_ship_release_load.clj"]
+   ["ship-changelog"   "bb scripts/test_ship_release_changelog.clj"]
    ["release-lock"     "bb scripts/test_release_lock.clj"]])
 
 (defn run-gates!
@@ -215,7 +217,28 @@
 (def section-titles
   {"feat" "### Added" "fix" "### Fixed" "perf" "### Performance"
    "refactor" "### Changed" "docs" "### Documentation" "test" "### Tests"
-   "chore" "### Housekeeping" "other" "### Other"})
+   "chore" "### Housekeeping" "build" "### Build" "ci" "### CI"
+   "style" "### Style" "revert" "### Reverted" "release" "### Release"
+   "other" "### Other"})
+
+(def known-order
+  ["feat" "fix" "perf" "refactor" "docs" "test" "chore"
+   "build" "ci" "style" "revert" "release" "other"])
+
+(defn heading [t]
+  (get section-titles t (str "### " (str/capitalize (str t)))))
+
+(defn type-order
+  "Known types in their authored order, then anything unrecognised
+  alphabetically. Every type present is returned.
+
+  This used to be a fixed vector walked with `(get by-type t)`, which silently
+  dropped any commit whose type was not on the list — including every
+  `release: vX` commit this script writes itself, and any `revert:`. A dropped
+  revert reads as though the reverted change still shipped."
+  [types]
+  (concat (filter (set types) known-order)
+          (sort (remove (set known-order) types))))
 
 (defn changelog-section [version commits]
   (let [by-type (->> commits
@@ -223,12 +246,12 @@
                             (let [[sha subject] (str/split line #"\t" 2)]
                               (assoc (classify subject) :sha sha))))
                      (group-by :type))
-        order ["feat" "fix" "perf" "refactor" "docs" "test" "chore" "other"]
+        order (type-order (keys by-type))
         today (str (java.time.LocalDate/now))
         body (for [t order
                    :let [items (get by-type t)]
                    :when (seq items)]
-               (str (get section-titles t) "\n\n"
+               (str (heading t) "\n\n"
                     (str/join "\n"
                               (for [{:keys [sha scope desc]} items]
                                 (format "- %s%s (`%s`)"
@@ -393,4 +416,16 @@
             (die! 1 "\nrefusing to ship: %s" (ex-message e)))
           (finally (release-lock!)))))))
 
-(-main)
+;; Run only when executed as a script, never when loaded by a test.
+;;
+;; Babashka sets *file* to the file being loaded and the `babashka.file`
+;; system property to the script being run; those differ exactly when this
+;; file is load-file'd from somewhere else. That is the seam a test needs.
+;; Verified in bb: direct run -> equal, load-file'd -> not equal.
+;;
+;; An env-var opt-out was rejected on purpose. A leaked variable would turn
+;; the hourly cron into a green no-op — the one failure worse than a red one,
+;; because nothing is reported and nothing ships. This gate has no such
+;; setting: running the file as a script always runs the release.
+(when (= (str *file*) (System/getProperty "babashka.file"))
+  (-main))

@@ -105,7 +105,7 @@ Verified live, not assumed:
 
 The script was rehearsed against a throwaway clone plus a throwaway bare remote
 plus a stub `gh` that records its arguments — never the real repo, never the real
-GitHub. Six real defects fell out, each of which would have killed the first
+GitHub. Eight real defects fell out, each of which would have killed the first
 scheduled release. The last one was found by the cron itself, in production,
 after it went live — the only kind of evidence a rehearsal cannot produce:
 
@@ -154,6 +154,31 @@ after it went live — the only kind of evidence a rehearsal cannot produce:
 
 Plus one legibility fix: a checkout with no upstream reported an empty
 behind-count and refused to ship with a blank number in the sentence.
+
+7. **A script nothing could test.** `ship_release.clj` ended in a bare
+   `(-main)`, so loading it shipped a release. Every check therefore had to
+   spawn the whole program against a planted lock and hope the *first* guard was
+   the one under test — which is why the `die!` gate above has to refuse to
+   assert which guard fires. The last line is now guarded on
+   `(= (str *file*) (System/getProperty "babashka.file"))`: true when the file
+   is the script being run, false when a test `load-file`s it. Verified in bb
+   both ways before being relied on. `scripts/test_ship_release_load.clj` is 7
+   checks and carries a **control**: it strips the guard, confirms `-main` *does*
+   then run, and fails if the stripping stops mattering — so the test cannot
+   pass by measuring nothing. An env-var opt-out was rejected deliberately: a
+   leaked variable would turn the hourly cron into a green no-op, the one
+   failure worse than a red one.
+
+8. **The changelog dropped commits.** `changelog-section` walked a fixed
+   list of eight commit types and rendered only those, so any type not on it
+   was silently absent from the release notes. The list omitted `release` —
+   the type this script's own commits use — and `revert`, which is the
+   dangerous one: a dropped revert reads as though the reverted change still
+   shipped. `type-order` now returns every type present, known ones in their
+   authored order and the rest alphabetically. `scripts/test_ship_release_changelog.clj`
+   is 10 checks and carries a **control**: it recreates the old renderer and
+   asserts it drops a commit from the fixture, so the gate fails if the bug it
+   guards against stops being reachable.
 
 Plus two guards that close the irreversible-window risks named below:
 `guard-gh-ready!` runs `gh auth status` *before* the version bump, so an expired
@@ -224,6 +249,9 @@ reason attached.
 | `scripts/ship_release.clj` | new — the release playbook as an executable |
 | `scripts/release_lock.clj` | new — pure lock decision, portable liveness probe |
 | `scripts/test_release_lock.clj` | new — 18 checks, red on the `/proc` probe |
+| `scripts/test_ship_release_io.clj` | new — 6 checks, refusal must reach stdout |
+| `scripts/test_ship_release_load.clj` | new — 7 checks incl. a control on the load gate |
+| `scripts/test_ship_release_changelog.clj` | new — 10 checks; control recreates the old renderer |
 | `.github/workflows/test.yml` | runs the lock test in `release-gates` |
 | `docs/operations/releasing.md` | new — guards, gate order, lock semantics, refusals |
 | `~/theseus/state/schedules.edn` | `gleamunison-release`, hourly, command lane |

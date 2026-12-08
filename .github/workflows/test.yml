@@ -102,6 +102,21 @@ jobs:
         # with no reason before this gate existed.
         run: bb scripts/test_ship_release_io.clj
 
+      - name: Ship script can be loaded without shipping
+        # The script ended in a bare (-main), so nothing in it could be unit
+        # tested and every test had to run the whole release. A guard that only
+        # fires when the file is executed keeps the cron behaviour and opens
+        # the seam.
+        run: bb scripts/test_ship_release_load.clj
+
+      - name: Changelog contains every commit
+        # changelog-section walked a fixed list of commit types and silently
+        # dropped any other — including the `release:` commits the script
+        # writes itself, and any `revert:`. A dropped revert reads as though
+        # the reverted change still shipped. The gate carries a control that
+        # recreates the old renderer and asserts it drops a commit.
+        run: bb scripts/test_ship_release_changelog.clj
+
   # The artifact is built before this job, so the real stdio pump is
   # exercised against the same BEAMs CI packages. The lsp-stdio probe runs
   # immediately after the diff gate above.
