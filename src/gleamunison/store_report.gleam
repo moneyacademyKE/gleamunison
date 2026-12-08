@@ -183,8 +183,8 @@ pub fn analyse(
 }
 
 /// Transitive closure of stored refs reachable from `seeds`, resolving each
-/// edge through this scope's names. A dep that names nothing on this branch
-/// resolves to itself: content refs are already absolute.
+/// edge through this scope's names. The resolution rule lives in
+/// `name_snapshot.resolve`: an unbound dep resolves to itself.
 fn walk(
   seeds: Set(DefinitionRef),
   uses: Dict(DefinitionRef, List(DefinitionRef)),
@@ -205,7 +205,7 @@ fn walk_more(
       uses
       |> dict.get(ref)
       |> result.unwrap([])
-      |> list.map(fn(dep) { dict.get(resolve, dep) |> result.unwrap(dep) })
+      |> list.map(fn(dep) { name_snapshot.resolve(resolve, dep) })
     })
     |> list.filter(fn(ref) { !set.contains(seen, ref) })
     |> list.unique

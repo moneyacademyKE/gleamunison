@@ -26,3 +26,11 @@ pub fn from_namespace(ns: namespace.Namespace) -> Bindings {
     }),
   )
 }
+
+/// Resolve a dependency ref through this branch's name bindings.
+///
+/// A dep that names nothing on this branch resolves to itself: content
+/// refs are already absolute, so an unbound ref is a finished address.
+pub fn resolve(bindings: Bindings, dep: DefinitionRef) -> DefinitionRef {
+  dict.get(bindings, dep) |> result.unwrap(dep)
+}

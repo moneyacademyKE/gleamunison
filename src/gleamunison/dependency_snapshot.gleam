@@ -69,9 +69,7 @@ pub fn read(
             Ok(definition) -> {
               let dependencies =
                 definition_refs.refs_of_definition(definition)
-                |> list.map(fn(dep) {
-                  dict.get(bindings, dep) |> result.unwrap(dep)
-                })
+                |> list.map(fn(dep) { name_snapshot.resolve(bindings, dep) })
                 |> list.unique
               Ok(dict.insert(acc, ref, dependencies))
             }
