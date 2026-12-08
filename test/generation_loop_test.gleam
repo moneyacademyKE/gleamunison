@@ -1,4 +1,5 @@
 import envoy
+import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
@@ -336,6 +337,46 @@ fn published(
 fn ref(hex: String) -> identity.DefinitionRef {
   let assert Ok(value) = identity.parse_ref_hex(hex)
   value
+}
+
+pub fn oversized_prompt_refusal_names_the_owned_ceiling_test() {
+  with_store(fn(adapter, root) {
+    let plan =
+      generation_loop.Plan(
+        template: "Task: {{task}}.",
+        variables: [
+          #("task", string.repeat("a", generation_loop.max_prompt_bytes)),
+        ],
+        signature: text_to_text(),
+        max_attempts: 1,
+        target: None,
+      )
+    let assert Error(message) =
+      generate_and_publish(adapter, root, "factory", False, plan, fn(_) { "" })
+    string.contains(message, int.to_string(generation_loop.max_prompt_bytes))
+    |> should.be_true
+  })
+}
+
+pub fn oversized_candidate_refusal_names_the_owned_ceiling_test() {
+  with_store(fn(adapter, root) {
+    let plan =
+      generation_loop.Plan(
+        template: "Task: {{task}}. Emit {{signature}} as JSON.",
+        variables: [#("task", "a greeting")],
+        signature: text_to_text(),
+        max_attempts: 1,
+        target: None,
+      )
+    let assert Error(message) =
+      generate_and_publish(adapter, root, "factory", False, plan, fn(_) {
+        "```json\n{source: '"
+        <> string.repeat("a", generation_loop.max_candidate_bytes)
+        <> "', signature: '(string) -> string',}\n```"
+      })
+    string.contains(message, int.to_string(generation_loop.max_candidate_bytes))
+    |> should.be_true
+  })
 }
 
 fn with_store(work: fn(storage.StorageAdapter, String) -> a) -> a {

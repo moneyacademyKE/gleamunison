@@ -6,6 +6,7 @@ import gleam/bit_array
 import gleam/dict
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
+import gleam/int
 import gleam/list
 import gleam/result
 import gleam/string
@@ -18,7 +19,7 @@ import gleamunison/run_error
 import gleamunison/run_ref
 import gleamunison/storage
 
-const max_request_bytes = 65_536
+pub const max_request_bytes = 65_536
 
 const max_arguments = 8
 
@@ -63,7 +64,9 @@ fn check_request_size(body: String) -> Result(Nil, Response) {
       Error(failure(
         413,
         "request_too_large",
-        "application input exceeds 65536 bytes",
+        "application input exceeds "
+          <> int.to_string(max_request_bytes)
+          <> " bytes",
       ))
   }
 }

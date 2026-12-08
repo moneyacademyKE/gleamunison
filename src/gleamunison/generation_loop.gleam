@@ -21,9 +21,9 @@ import gleamunison/storage.{type StorageAdapter}
 
 const max_attempts = 8
 
-const max_prompt_bytes = 65_536
+pub const max_prompt_bytes = 65_536
 
-const max_candidate_bytes = 1_048_576
+pub const max_candidate_bytes = 1_048_576
 
 pub type Plan {
   Plan(
@@ -100,7 +100,7 @@ fn prepare(
   use Nil <- result.try(check_size(
     rendered,
     max_prompt_bytes,
-    "generation prompt exceeds 65536 bytes",
+    "generation prompt exceeds " <> int.to_string(max_prompt_bytes) <> " bytes",
   ))
   use #(previous, _) <- result.try(agent_read_model.load(adapter, branch))
   use #(_, prompt_ref) <- result.try(
@@ -205,7 +205,9 @@ fn attempt_candidate(
   use Nil <- result.try(check_size(
     raw,
     max_candidate_bytes,
-    "generation candidate exceeds 1048576 bytes",
+    "generation candidate exceeds "
+      <> int.to_string(max_candidate_bytes)
+      <> " bytes",
   ))
   use source <- result.try(generation_candidate.decode(raw, context.signature))
   agent_publish.publish_target_with_signature(

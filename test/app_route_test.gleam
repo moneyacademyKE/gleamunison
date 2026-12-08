@@ -1,4 +1,5 @@
 import envoy
+import gleam/int
 import gleam/list
 import gleam/string
 import gleamunison/agent_publish
@@ -83,6 +84,10 @@ pub fn malformed_and_unbounded_requests_are_refused_test() {
     assert_status(extra, 400, "invalid_request")
     assert_status(wrong_arity, 400, "invalid_arguments")
     assert_status(oversized, 413, "request_too_large")
+    // The refusal sentence must name the ceiling the const actually owns, so a
+    // const bump cannot leave the words behind.
+    string.contains(oversized.body, int.to_string(app_route.max_request_bytes))
+    |> should.be_true
   })
 }
 

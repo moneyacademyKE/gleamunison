@@ -5,11 +5,12 @@ import gleam/bit_array
 import gleam/dict
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
+import gleam/int
 import gleam/result
 import gleam/string
 import gleamunison/sap
 
-const max_source_bytes = 262_144
+pub const max_source_bytes = 262_144
 
 fn envelope_schema() -> sap.Schema {
   sap.SObj(
@@ -44,7 +45,12 @@ pub fn decode(
         bit_array.byte_size(bit_array.from_string(source)) <= max_source_bytes
       {
         True -> Ok(source)
-        False -> Error("generation candidate source exceeds 262144 bytes")
+        False ->
+          Error(
+            "generation candidate source exceeds "
+            <> int.to_string(max_source_bytes)
+            <> " bytes",
+          )
       }
   }
 }
