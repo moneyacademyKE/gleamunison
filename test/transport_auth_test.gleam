@@ -59,7 +59,6 @@ pub fn loopback_bind_always_allowed_test() {
     address: "127.0.0.1",
     profile: "local",
     http_token_present: False,
-    sync_token_present: False,
   ))
   |> should.equal(auth.Allow)
 }
@@ -70,7 +69,6 @@ pub fn non_loopback_requires_profile_and_auth_contract_test() {
       address: "0.0.0.0",
       profile: "local",
       http_token_present: True,
-      sync_token_present: False,
     )
   let assert auth.Refuse(reason) = auth.bind_decision(missing_profile)
   reason |> should.equal("non_loopback_requires_authenticated_remote_profile")
@@ -80,7 +78,6 @@ pub fn non_loopback_requires_profile_and_auth_contract_test() {
       address: "0.0.0.0",
       profile: "authenticated-remote",
       http_token_present: False,
-      sync_token_present: False,
     )
   let assert auth.Refuse(reason2) = auth.bind_decision(missing_auth)
   reason2 |> should.equal("non_loopback_requires_auth_contract")
@@ -89,7 +86,6 @@ pub fn non_loopback_requires_profile_and_auth_contract_test() {
     address: "0.0.0.0",
     profile: "authenticated-remote",
     http_token_present: True,
-    sync_token_present: False,
   ))
   |> should.equal(auth.Allow)
 }

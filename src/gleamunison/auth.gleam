@@ -21,12 +21,7 @@ pub type BindDecision {
 }
 
 pub type BindInput {
-  BindInput(
-    address: String,
-    profile: String,
-    http_token_present: Bool,
-    sync_token_present: Bool,
-  )
+  BindInput(address: String, profile: String, http_token_present: Bool)
 }
 
 pub fn required_scope(path: String) -> Scope {

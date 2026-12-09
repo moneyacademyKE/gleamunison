@@ -119,7 +119,7 @@ bind_gate() ->
     %% falling back to the environment.
     case gleamunison@config:resolve_profile() of
         {ok, Profile} ->
-            Input = {bind_input, Address, Profile, http_token_present(), sync_token_present()},
+            Input = {bind_input, Address, Profile, http_token_present()},
             case gleamunison@auth:bind_decision(Input) of
                 allow -> parse_bind_ip(Address);
                 {refuse, Reason} -> {error, Reason}
@@ -129,13 +129,6 @@ bind_gate() ->
 
 http_token_present() ->
     case os:getenv("GLEAMUNISON_HTTP_TOKEN") of
-        false -> false;
-        "" -> false;
-        _ -> true
-    end.
-
-sync_token_present() ->
-    case os:getenv("GLEAMUNISON_SYNC_TOKEN") of
         false -> false;
         "" -> false;
         _ -> true
