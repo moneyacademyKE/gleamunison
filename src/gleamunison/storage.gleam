@@ -45,6 +45,30 @@ pub type StorageAdapter {
   )
 }
 
+/// The one place a `StorageAdapter` is constructed. Every backend differs
+/// only in which primitives it closes over.
+pub fn make(
+  insert: fn(DefinitionRef, BitArray) -> Result(Nil, StorageError),
+  lookup: fn(DefinitionRef) -> Result(Option(BitArray), StorageError),
+  delete: fn(DefinitionRef) -> Result(Nil, StorageError),
+  list_refs: fn() -> Result(List(DefinitionRef), StorageError),
+  close: fn() -> Result(Nil, StorageError),
+) -> StorageAdapter {
+  StorageAdapter(insert:, lookup:, delete:, list_refs:, close:)
+}
+
+/// A ref's address bytes. `Ref` is opaque, so this is its one accessor for
+/// the FFI boundary.
+pub fn ref_bytes(ref: DefinitionRef) -> BitArray {
+  let Ref(hash) = ref
+  hash_to_bytes(hash)
+}
+
+/// The inverse: stored address bytes back to refs.
+pub fn refs_from_bytes(values: List(BitArray)) -> List(DefinitionRef) {
+  list.map(values, fn(bytes) { Ref(hash_from_bytes(bytes)) })
+}
+
 @external(erlang, "gleamunison_storage", "new")
 fn ffi_new() -> BitArray
 
@@ -156,8 +180,7 @@ pub fn verify_content(
   ref: DefinitionRef,
   bytes: BitArray,
 ) -> Result(Nil, StorageError) {
-  let Ref(hash) = ref
-  ffi_verify_content(hash_to_bytes(hash), bytes)
+  ffi_verify_content(ref_bytes(ref), bytes)
   |> result.map_error(StorageError)
 }
 
@@ -178,87 +201,43 @@ pub fn insert_content(
 
 pub fn inmemory() -> StorageAdapter {
   let tab = ffi_new()
-  StorageAdapter(
-    insert: fn(ref, bytes) {
-      let Ref(h) = ref
-      ffi_ets_insert(tab, hash_to_bytes(h), bytes)
-    },
-    lookup: fn(ref) {
-      let Ref(h) = ref
-      ffi_ets_lookup(tab, hash_to_bytes(h))
-    },
-    delete: fn(ref) {
-      let Ref(h) = ref
-      ffi_ets_delete(tab, hash_to_bytes(h))
-    },
-    list_refs: fn() {
-      case ffi_ets_list_refs(tab) {
-        Ok(lst) -> Ok(list.map(lst, fn(b) { Ref(hash_from_bytes(b)) }))
-        Error(e) -> Error(e)
-      }
-    },
-    close: fn() { Ok(Nil) },
+  make(
+    fn(ref, bytes) { ffi_ets_insert(tab, ref_bytes(ref), bytes) },
+    fn(ref) { ffi_ets_lookup(tab, ref_bytes(ref)) },
+    fn(ref) { ffi_ets_delete(tab, ref_bytes(ref)) },
+    fn() { ffi_ets_list_refs(tab) |> result.map(refs_from_bytes) },
+    fn() { Ok(Nil) },
   )
 }
 
 pub fn dets(path: String) -> Result(StorageAdapter, StorageError) {
   case ffi_dets_new(path) {
-    Ok(tab) -> {
+    Ok(tab) ->
       Ok(
-        StorageAdapter(
-          insert: fn(ref, bytes) {
-            let Ref(h) = ref
-            ffi_dets_insert(tab, hash_to_bytes(h), bytes)
-          },
-          lookup: fn(ref) {
-            let Ref(h) = ref
-            ffi_dets_lookup(tab, hash_to_bytes(h))
-          },
-          delete: fn(ref) {
-            let Ref(h) = ref
-            ffi_dets_delete(tab, hash_to_bytes(h))
-          },
-          list_refs: fn() {
-            case ffi_dets_list_refs(tab) {
-              Ok(lst) -> Ok(list.map(lst, fn(b) { Ref(hash_from_bytes(b)) }))
-              Error(e) -> Error(e)
-            }
-          },
-          close: fn() { ffi_dets_close(tab) },
+        make(
+          fn(ref, bytes) { ffi_dets_insert(tab, ref_bytes(ref), bytes) },
+          fn(ref) { ffi_dets_lookup(tab, ref_bytes(ref)) },
+          fn(ref) { ffi_dets_delete(tab, ref_bytes(ref)) },
+          fn() { ffi_dets_list_refs(tab) |> result.map(refs_from_bytes) },
+          fn() { ffi_dets_close(tab) },
         ),
       )
-    }
     Error(e) -> Error(e)
   }
 }
 
 pub fn mnesia(table_name: String) -> Result(StorageAdapter, StorageError) {
   case ffi_mnesia_new(table_name) {
-    Ok(tab) -> {
+    Ok(tab) ->
       Ok(
-        StorageAdapter(
-          insert: fn(ref, bytes) {
-            let Ref(h) = ref
-            ffi_mnesia_insert(tab, hash_to_bytes(h), bytes)
-          },
-          lookup: fn(ref) {
-            let Ref(h) = ref
-            ffi_mnesia_lookup(tab, hash_to_bytes(h))
-          },
-          delete: fn(ref) {
-            let Ref(h) = ref
-            ffi_mnesia_delete(tab, hash_to_bytes(h))
-          },
-          list_refs: fn() {
-            case ffi_mnesia_list_refs(tab) {
-              Ok(lst) -> Ok(list.map(lst, fn(b) { Ref(hash_from_bytes(b)) }))
-              Error(e) -> Error(e)
-            }
-          },
-          close: fn() { ffi_mnesia_close(tab) },
+        make(
+          fn(ref, bytes) { ffi_mnesia_insert(tab, ref_bytes(ref), bytes) },
+          fn(ref) { ffi_mnesia_lookup(tab, ref_bytes(ref)) },
+          fn(ref) { ffi_mnesia_delete(tab, ref_bytes(ref)) },
+          fn() { ffi_mnesia_list_refs(tab) |> result.map(refs_from_bytes) },
+          fn() { ffi_mnesia_close(tab) },
         ),
       )
-    }
     Error(e) -> Error(e)
   }
 }
