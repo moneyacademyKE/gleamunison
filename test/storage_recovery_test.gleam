@@ -53,7 +53,7 @@ pub fn interrupted_publish_leaves_no_partial_manifest_test() {
   let m =
     manifest.new("interrupted-pkg", "0.1.0")
     |> manifest_support.add_def("main", string.repeat("ab", 32))
-  let ref = manifest.ref_of(m)
+  let ref = Ref(manifest.hash_of(m))
   // Simulate interruption: never call store; fetch must report not found.
   let assert Error(msg) = manifest.fetch(adapter, ref)
   string.contains(msg, "not found") |> should.be_true

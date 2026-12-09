@@ -69,8 +69,9 @@ pub fn hash_of(m: Manifest) -> Hash {
   hash_bytes(bit_array.from_string(serialize(m)))
 }
 
-/// The ref this manifest is stored under.
-pub fn ref_of(m: Manifest) -> DefinitionRef {
+/// The ref this manifest is stored under. Private: `store/2` is the only
+/// caller. A caller outside this module asks `hash_of` and wraps it.
+fn ref_of(m: Manifest) -> DefinitionRef {
   Ref(hash_of(m))
 }
 
