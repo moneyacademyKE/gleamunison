@@ -89,12 +89,18 @@ split_and_parse_forms([ Tok | Rest ], CurrentForm, Forms) ->
 flatten_errors(Errors) ->
     list_to_binary(lists:flatten(io_lib:format("~p", [Errors]))).
 
+%% The module name arrives as a Gleam String (a binary) from every caller;
+%% unload_binary also accepted a bare atom, so the coercion is total. The atom
+%% arm is explicit because iolist_to_binary/1 raises badarg on an atom, so it
+%% cannot fall through to the last arm.
+module_atom(Mod) when is_atom(Mod) -> Mod;
+module_atom(Mod) when is_binary(Mod) -> erlang:binary_to_atom(Mod, utf8);
+module_atom(Mod) when is_list(Mod) -> erlang:list_to_atom(Mod);
+module_atom(Mod) ->
+    erlang:binary_to_atom(erlang:iolist_to_binary(Mod), utf8).
+
 load_binary(Mod, Binary) ->
-    ModuleAtom = case is_binary(Mod) of
-        true -> erlang:binary_to_atom(Mod, utf8);
-        false when is_list(Mod) -> erlang:list_to_atom(Mod);
-        false -> erlang:binary_to_atom(erlang:iolist_to_binary(Mod), utf8)
-    end,
+    ModuleAtom = module_atom(Mod),
     try code:load_binary(ModuleAtom, atom_to_list(ModuleAtom) ++ ".beam", Binary) of
         {module, ModuleAtom} -> {ok, nil};
         {error, Reason} -> {error, list_to_binary(io_lib:format("~p", [Reason]))}
@@ -107,11 +113,7 @@ load_binary(Mod, Binary) ->
 %% as m_*.erl sources compiled into the build and the escript archive, so a
 %% definition that references one needs no store lookup.
 module_available(Mod) ->
-    ModuleAtom = case is_binary(Mod) of
-        true -> erlang:binary_to_atom(Mod, utf8);
-        false when is_list(Mod) -> erlang:list_to_atom(Mod);
-        false -> erlang:binary_to_atom(erlang:iolist_to_binary(Mod), utf8)
-    end,
+    ModuleAtom = module_atom(Mod),
     case code:ensure_loaded(ModuleAtom) of
         {module, ModuleAtom} -> true;
         _ -> false
@@ -120,11 +122,7 @@ module_available(Mod) ->
 %% Export table of a loaded module, sorted. Locks the compiler's export
 %% contract and backs introspection (`run --json` on a function).
 module_exports(Mod) ->
-    ModuleAtom = case is_binary(Mod) of
-        true -> erlang:binary_to_atom(Mod, utf8);
-        false when is_list(Mod) -> erlang:list_to_atom(Mod);
-        false -> erlang:binary_to_atom(erlang:iolist_to_binary(Mod), utf8)
-    end,
+    ModuleAtom = module_atom(Mod),
     case code:ensure_loaded(ModuleAtom) of
         {module, ModuleAtom} ->
             Exports = lists:sort(ModuleAtom:module_info(exports)),
@@ -143,10 +141,7 @@ hex_to_bytes(Hex) when is_binary(Hex) ->
 hex_to_bytes(_) -> {error, <<"invalid hex: expected a binary string">>}.
 
 unload_binary(Mod) ->
-    ModuleAtom = case is_binary(Mod) of
-        true -> erlang:binary_to_atom(Mod, utf8);
-        false -> Mod
-    end,
+    ModuleAtom = module_atom(Mod),
     %% A previous reload may already have left an old version. Retire it before
     %% making the current version old, then finish the unload; delete-first
     %% reports "must be purged" and leaves the supposedly unloaded code behind.
