@@ -47,21 +47,19 @@ A non-loopback HTTP bind requires:
 - a non-empty `GLEAMUNISON_HTTP_TOKEN`
 
 Without both, startup refuses. The admin token is also the credential checked
-by the current bind gate; read/write tokens alone do not satisfy it.
+by the current bind gate; the write token alone does not satisfy it.
 
 Configured bearer credentials resolve to scopes:
 
 | Credential | Scopes |
 |---|---|
 | `GLEAMUNISON_HTTP_TOKEN` | `admin` |
-| `GLEAMUNISON_HTTP_WRITE_TOKEN` | `public`, `data-read`, `data-write` |
-| `GLEAMUNISON_HTTP_READ_TOKEN` | `public`, `data-read` |
+| `GLEAMUNISON_HTTP_WRITE_TOKEN` | `public`, `data-write` |
 
 `auth.required_scope` owns route classification. Public probes/static assets,
 data-write application routes, and admin `/api/*` routes are distinct.
 Evaluation, definition, MCP, and `/app` writes require data-write; admin
-observability requires admin. A read-scoped token cannot authorize those
-writes or admin routes.
+observability requires admin.
 
 TCP sync has its own `GLEAMUNISON_SYNC_TOKEN` and authenticated v2 handshake.
 HTTP authentication does not authenticate a sync peer, and neither one secures

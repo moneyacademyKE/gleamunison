@@ -32,15 +32,8 @@ pub fn admin_scope_authorizes_write_routes_test() {
   auth.authorize_scopes([auth.Admin], "/api/status") |> should.be_ok
 }
 
-pub fn read_scoped_token_cannot_reach_admin_routes_test() {
-  let reader = [auth.Public, auth.DataRead]
-  auth.authorize_scopes(reader, "/api/live") |> should.be_ok
-  auth.authorize_scopes(reader, "/api/status") |> should.be_error
-  auth.authorize_scopes(reader, "/eval") |> should.be_error
-}
-
 pub fn write_scoped_token_cannot_reach_admin_routes_test() {
-  let writer = [auth.Public, auth.DataRead, auth.DataWrite]
+  let writer = [auth.Public, auth.DataWrite]
   auth.authorize_scopes(writer, "/eval") |> should.be_ok
   auth.authorize_scopes(writer, "/define") |> should.be_ok
   auth.authorize_scopes(writer, "/api/traces") |> should.be_error

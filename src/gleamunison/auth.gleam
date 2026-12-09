@@ -10,7 +10,6 @@ import gleam/string
 
 pub type Scope {
   Public
-  DataRead
   DataWrite
   Admin
 }
@@ -52,7 +51,6 @@ pub fn required_scope(path: String) -> Scope {
 fn scope_name(scope: Scope) -> String {
   case scope {
     Public -> "public"
-    DataRead -> "data-read"
     DataWrite -> "data-write"
     Admin -> "admin"
   }
@@ -65,7 +63,6 @@ fn scope_at_least(have: Scope, need: Scope) -> Bool {
 fn rank(scope: Scope) -> Int {
   case scope {
     Public -> 0
-    DataRead -> 1
     DataWrite -> 2
     Admin -> 3
   }

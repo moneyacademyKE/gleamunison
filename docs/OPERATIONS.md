@@ -45,8 +45,7 @@ The server and CLI read configuration from the environment. Important values:
 | `GLEAMUNISON_BIND_ADDRESS` | `127.0.0.1` |
 | `GLEAMUNISON_PROFILE` | `local`; also `authenticated-remote` or refusing `untrusted-execution` |
 | `GLEAMUNISON_HTTP_TOKEN` | Admin bearer token; required by the non-loopback bind gate |
-| `GLEAMUNISON_HTTP_WRITE_TOKEN` | Bearer scopes for public, data-read, and data-write routes |
-| `GLEAMUNISON_HTTP_READ_TOKEN` | Bearer scopes for public and data-read routes |
+| `GLEAMUNISON_HTTP_WRITE_TOKEN` | Bearer scopes for public and data-write routes |
 | `GLEAMUNISON_SYNC_TOKEN` | TCP sync peer authentication |
 | `GLEAMUNISON_REQUIRED_SERVICES` | Optional comma-separated required `http,mcp,sync` checks |
 | `GLEAMUNISON_EVAL_TIMEOUT_MS` | Evaluation wall-clock budget |

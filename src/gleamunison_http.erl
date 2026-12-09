@@ -332,7 +332,6 @@ trace_request(Method, Path, Headers) ->
 %% Tokens are configured per scope class:
 %%   GLEAMUNISON_HTTP_TOKEN        admin      (everything)
 %%   GLEAMUNISON_HTTP_WRITE_TOKEN  data-write (/eval, /define, /mcp, defaults)
-%%   GLEAMUNISON_HTTP_READ_TOKEN   data-read  (read routes only)
 %%
 %% With no token configured at all the server runs in local mode and allows
 %% protected routes: bind_gate/0 refuses a non-loopback bind without a token,
@@ -362,8 +361,7 @@ token_scopes(Headers) ->
     end,
     Candidates = [
         {os:getenv("GLEAMUNISON_HTTP_TOKEN"), [admin]},
-        {os:getenv("GLEAMUNISON_HTTP_WRITE_TOKEN"), [public, data_read, data_write]},
-        {os:getenv("GLEAMUNISON_HTTP_READ_TOKEN"), [public, data_read]}
+        {os:getenv("GLEAMUNISON_HTTP_WRITE_TOKEN"), [public, data_write]}
     ],
     Configured = [{list_to_binary(V), S} || {V, S} <- Candidates, is_list(V), V =/= ""],
     case Configured of
