@@ -2,6 +2,28 @@
 
 ---
 
+## What's New in v3.36.0 (2026-12-09)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Fixed
+
+- **release** — ignore .beads so the hourly ship does not refuse on agent state (`e3e473e`)
+
+### Changed
+
+- **name_snapshot** — own the branch-binding resolution rule (bk-4ba0) (`7313e2c`)
+
+### Documentation
+
+- **analysis** — record what changed between v3.28.0 and HEAD (`d6b46c2`)
+
+### Tests
+
+- **scripts** — allocate ephemeral ports in the gate scripts (bk-b603) (`0412b24`)
+
 ## What's New in v3.35.0 (2026-12-08)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
