@@ -2,6 +2,17 @@
 
 ---
 
+## What's New in v3.39.0 (2026-12-09)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Changed
+
+- **prompt** — one owner for the promptdef: hash domain (bk-8b0a) (`cad6aec`)
+- **auth** — delete the unreachable data-read tier (bk-a426) (`a9f9f90`)
+
 ## What's New in v3.38.0 (2026-12-09)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
