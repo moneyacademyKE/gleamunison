@@ -15,38 +15,60 @@ import gleam/list
 import gleam/option
 import gleam/result
 import gleam/string
-import gleamunison/identity.{type DefinitionRef}
+import gleamunison/identity.{type DefinitionRef, ref_hex}
 import gleamunison/namespace
 import gleamunison/storage
 
-/// Every branch this store knows about, sorted.
-pub fn branches(
+/// Every branch this store knows about, sorted, plus the pointer refs the index
+/// lists that the store cannot produce.
+///
+/// A vanished pointer is a naming-layer gap, not an I/O failure: the caller
+/// that must report damage (`fsck`) gets it as data, so one missing chunk does
+/// not hide every other finding. Only a genuine store failure is an Error.
+pub fn branches_with_absent(
   adapter: storage.StorageAdapter,
-) -> Result(List(String), String) {
+) -> Result(#(List(String), List(DefinitionRef)), String) {
   use refs <- result.try(
     adapter.list_refs()
     |> result.map_error(storage.describe_error),
   )
-  use found <- result.try(
-    list.try_fold(refs, [], fn(acc, ref) {
+  use #(found, absent) <- result.try(
+    list.try_fold(refs, #([], []), fn(acc, ref) {
+      let #(names, gone) = acc
       use bytes <- result.try(
         adapter.lookup(ref)
         |> result.map_error(storage.describe_error),
       )
       case bytes {
-        // A vanished ref cannot prove that no branch binds the content.
-        option.None -> Error("branch pointer missing")
+        // A listed pointer the store cannot produce cannot prove that no branch
+        // binds the content, so it is reported rather than swallowed.
+        option.None -> Ok(#(names, [ref, ..gone]))
         option.Some(b) ->
           // The pointer bytes are read, not assumed from the key: a chunk under a
           // branch-shaped key that does not carry that branch is not a branch.
           case namespace.branch_name_of(ref, b) {
-            option.Some(branch) -> Ok([branch, ..acc])
-            option.None -> Ok(acc)
+            option.Some(branch) -> Ok(#([branch, ..names], gone))
+            option.None -> Ok(#(names, gone))
           }
       }
     }),
   )
-  Ok(list.sort(found, string.compare))
+  Ok(#(
+    list.sort(found, string.compare),
+    list.sort(absent, fn(a, b) { string.compare(ref_hex(a), ref_hex(b)) }),
+  ))
+}
+
+/// Every branch this store knows about, sorted.
+///
+/// A vanished pointer is skipped: without its chunk the branch has no namespace
+/// to load, so it cannot bind anything. A caller that must report the gap uses
+/// `branches_with_absent`.
+pub fn branches(
+  adapter: storage.StorageAdapter,
+) -> Result(List(String), String) {
+  use #(found, _absent) <- result.try(branches_with_absent(adapter))
+  Ok(found)
 }
 
 /// Every (branch, name) pair that binds this content, across all branches.

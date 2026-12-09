@@ -71,14 +71,21 @@ fn vanished_branch() {
   storage.StorageAdapter(..adapter, list_refs: fn() { Ok(refs) })
 }
 
-pub fn branches_reject_a_listed_but_missing_chunk_test() {
+pub fn branches_skip_a_listed_but_missing_chunk_test() {
   branch_scope.branches(vanished_branch())
-  |> should.equal(Error("branch pointer missing"))
+  |> should.equal(Ok([]))
 }
 
-pub fn branch_bindings_reject_a_listed_but_missing_chunk_test() {
+/// The gap is data, not an abort: fsck reports it and keeps scanning.
+pub fn branches_with_absent_report_a_listed_but_missing_chunk_test() {
+  let adapter = vanished_branch()
+  branch_scope.branches_with_absent(adapter)
+  |> should.equal(Ok(#([], [namespace.branch_pointer_ref("vanished")])))
+}
+
+pub fn branch_bindings_skip_a_listed_but_missing_chunk_test() {
   branch_scope.branches_binding(vanished_branch(), Ref(hash_from_bytes(<<>>)))
-  |> should.equal(Error("branch pointer missing"))
+  |> should.equal(Ok([]))
 }
 
 /// Names bound to this content, on every branch, not just the selected one.
