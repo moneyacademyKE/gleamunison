@@ -5,8 +5,9 @@
 %% pointers). All untrusted content admission composes this verifier with one.
 verify(Ref, Bytes) when is_binary(Ref), byte_size(Ref) =:= 32,
                         is_binary(Bytes), byte_size(Bytes) =< 1048576 ->
+    Domain = gleamunison_ffi:prompt_domain(),
     case gleamunison_ffi:hash_bytes(Bytes) =:= Ref orelse
-         gleamunison_ffi:hash_bytes(<<"promptdef:", Bytes/binary>>) =:= Ref of
+         gleamunison_ffi:hash_bytes(<<Domain/binary, Bytes/binary>>) =:= Ref of
         true -> {ok, nil};
         false -> verify_definition(Ref, Bytes)
     end;

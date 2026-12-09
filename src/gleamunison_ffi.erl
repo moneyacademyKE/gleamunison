@@ -1,6 +1,7 @@
 -module(gleamunison_ffi).
 -export([
     hash_bytes/1, hash_equal/2,
+    prompt_domain/0,
     compile_source/1, load_binary/2, module_available/1, module_exports/1, string_to_binary/1,
     hex_to_bytes/1,
     unload_binary/1,
@@ -19,6 +20,12 @@
 
 hash_bytes(Bytes) when is_binary(Bytes) ->
     crypto:hash(sha256, Bytes).
+
+%% The prompt hash domain. A prompt ref is
+%% hash_bytes(prompt_domain() ++ TemplateBytes); both the producer
+%% (gleamunison/prompt.gleam) and the CAS verifier (gleamunison_cas:verify/2)
+%% ask this, so the domain has exactly one spelling.
+prompt_domain() -> <<"promptdef:">>.
 
 hash_equal(A, B) when is_binary(A), is_binary(B) -> A =:= B.
 

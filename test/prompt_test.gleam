@@ -1,7 +1,8 @@
+import gleam/bit_array
 import gleam/list
 import gleam/string
 import gleamunison/codebase
-import gleamunison/identity.{ref_hex}
+import gleamunison/identity.{Ref, hash_bytes, hash_to_bytes, ref_hex}
 import gleamunison/prompt
 
 pub fn put_then_get_roundtrip_test() {
@@ -87,4 +88,41 @@ pub fn describe_error_renders_sentences_test() {
     prompt.describe_error(prompt.MissingVar("signature"))
   let assert "lookup failed" =
     prompt.describe_error(prompt.Storage("lookup failed"))
+}
+
+// --- prompt domain ownership ---
+
+@external(erlang, "gleamunison_cas", "verify")
+fn cas_verify(ref: BitArray, bytes: BitArray) -> Result(Nil, String)
+
+@external(erlang, "gleamunison_ffi", "prompt_domain")
+fn prompt_domain() -> String
+
+pub fn prompt_domain_is_the_only_spelling_test() {
+  // The owner carries the one literal.
+  let assert "promptdef:" = prompt_domain()
+  let template = "Hello {{name}}"
+  let bytes = bit_array.from_string(template)
+  // The producer hashes exactly domain ++ bytes...
+  let assert Ok(#(_cb, ref)) = prompt.put_checked(codebase.empty(), template)
+  let Ref(inner) = ref
+  let assert True =
+    inner
+    == hash_bytes(
+      bit_array.concat([
+        bit_array.from_string(prompt_domain()),
+        bytes,
+      ]),
+    )
+  // ...and the CAS verifier admits that same ref for those bytes.
+  let assert Ok(Nil) = cas_verify(hash_to_bytes(inner), bytes)
+  // A ref under a different domain is refused: the domain is load-bearing.
+  let assert Error(_) =
+    cas_verify(
+      hash_to_bytes(
+        hash_bytes(bit_array.concat([bit_array.from_string("other:"), bytes])),
+      ),
+      bytes,
+    )
+  let assert 64 = string.length(ref_hex(ref))
 }

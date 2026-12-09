@@ -49,12 +49,15 @@ pub fn put_checked(
   |> result.map(fn(updated) { #(updated, ref) })
 }
 
+@external(erlang, "gleamunison_ffi", "prompt_domain")
+fn prompt_domain() -> String
+
 fn template_ref(template: String) -> DefinitionRef {
   let bytes = bit_array.from_string(template)
   Ref(
     hash_bytes(
       bit_array.concat([
-        bit_array.from_string("promptdef:"),
+        bit_array.from_string(prompt_domain()),
         bytes,
       ]),
     ),
