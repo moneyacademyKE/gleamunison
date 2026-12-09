@@ -28,14 +28,7 @@ pub fn unresolvable_error(message: String) -> #(Int, String) {
   #(unresolvable, message)
 }
 
-pub fn finish(result: Result(Nil, String)) -> Nil {
-  case result {
-    Ok(Nil) -> Nil
-    Error(message) -> fail(message)
-  }
-}
-
-/// The same boundary for a command whose failure carries its own exit code:
+/// The boundary for a command whose failure carries its own exit code:
 /// "absent" and "refused" are different answers, and the code is how a script
 /// reads the difference.
 pub fn finish_coded(result: Result(Nil, #(Int, String))) -> Nil {
@@ -55,13 +48,6 @@ pub fn success(message: String) -> Result(Nil, String) {
 pub fn success_coded(message: String) -> Result(Nil, #(Int, String)) {
   io.println(message)
   Ok(Nil)
-}
-
-pub fn print(result: Result(String, String)) -> Nil {
-  case result {
-    Ok(message) -> finish(success(message))
-    Error(message) -> fail(message)
-  }
 }
 
 /// Print a result while preserving the command's refusal or resolution code.

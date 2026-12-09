@@ -22,40 +22,42 @@ import gleamunison/transcript
 import gleamunison/transcript_json
 import simplifile
 
-pub fn command(args: List(String)) -> Nil {
+pub fn command(args: List(String)) -> Result(Nil, #(Int, String)) {
   case args {
     [path, name, tape_path] ->
       case simplifile.read(tape_path) {
         // A generator that could not read its input exits 0 and prints the
         // reason to stdout, so a script sees success and an empty file next to
         // it. Every failure here goes through the shared boundary: stderr and
-        // a nonzero code.
+        // a nonzero code. A tape that is absent is unresolvable.
         Error(e) ->
-          cli_result.fail(
+          Error(#(
+            cli_result.unresolvable,
             "tape-to-test: cannot read tape: " <> simplifile.describe_error(e),
-          )
+          ))
         Ok(json) ->
           case generate(path, name, json) {
-            Error(err) -> cli_result.fail("tape-to-test: " <> err)
+            // The tape was read: a malformed or unsupported one is a refusal.
+            Error(err) -> Error(#(cli_result.refused, "tape-to-test: " <> err))
             Ok(source) -> {
               let out = "test_" <> name <> "_tape.lisp"
               case simplifile.write(source, to: out) {
-                Ok(_) ->
-                  cli_result.success("tape-to-test: wrote " <> out)
-                  |> cli_result.finish
+                Ok(_) -> cli_result.success_coded("tape-to-test: wrote " <> out)
                 Error(e) ->
-                  cli_result.fail(
+                  Error(#(
+                    cli_result.unresolvable,
                     "tape-to-test: write failed: "
-                    <> simplifile.describe_error(e),
-                  )
+                      <> simplifile.describe_error(e),
+                  ))
               }
             }
           }
       }
     _ ->
-      cli_result.fail(
+      Error(#(
+        cli_result.refused,
         "usage: gleam run -- tape-to-test <file.lisp> <def> <tape.json>",
-      )
+      ))
   }
 }
 

@@ -66,7 +66,8 @@ pub fn run(args: List(String)) -> Nil {
     ["fmt", ..rest] -> cli_result.finish_coded(cli_fmt.run(rest))
     ["run", ..rest] -> cli_run.command(rest)
     ["replay", ..rest] -> cli_result.finish_coded(cli_replay.command(rest))
-    ["tape-to-test", ..rest] -> cli_tape_to_test.command(rest)
+    ["tape-to-test", ..rest] ->
+      cli_result.finish_coded(cli_tape_to_test.command(rest))
     ["test", ..rest] -> cli_test.command(rest)
     ["publish", ..rest] -> cli_publish.command(rest)
     ["unpublish", ..rest] -> cli_unpublish.command(rest)
