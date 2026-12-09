@@ -2,6 +2,16 @@
 
 ---
 
+## What's New in v3.41.0 (2026-12-09)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Changed
+
+- **sync** — namespace_codec owns the chunk-key vocabulary (bk-84ae) (`03ef00b`)
+
 ## What's New in v3.40.0 (2026-12-09)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
