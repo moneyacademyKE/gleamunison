@@ -44,6 +44,14 @@ pub fn boot_configured() -> Result(SessionState, String) {
   from_store(adapter, branch)
 }
 
+/// A durable session over an already-resolved adapter and branch.
+///
+/// Public as a test seam: the suite injects a fixture adapter, and this is the
+/// only composition of boot + durable entries in the codebase. Privatising it
+/// would force the test suite to re-implement that composition (a second owner
+/// of how a session is assembled, which drifts silently) or to depend on the
+/// ambient store and branch config. Production reaches it only through
+/// boot_configured.
 pub fn from_store(
   adapter: storage.StorageAdapter,
   branch: String,
