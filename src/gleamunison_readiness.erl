@@ -14,7 +14,7 @@ report() ->
         %% supervisor tree dies nobody answers this report at all, and an
         %% unconfigured LLM provider is a valid deployment shape.
         run(<<"supervisors">>, false, fun supervisors_check/0),
-        run(<<"queues">>, false, fun queues_check/0),
+        run(<<"queues">>, false, fun queues_check/0, 1500),
         run(<<"codebase">>, false, fun codebase_check/0),
         run(<<"provider">>, false, fun provider_check/0),
         #{name => <<"configuration">>, required => true, ok => ConfigOk,
@@ -47,10 +47,16 @@ required_services() ->
     end.
 
 run(Name, Required, Fun) ->
-    {Ok, Detail} = bounded(Fun),
+    run(Name, Required, Fun, 150).
+
+%% A check whose cost is dominated by its own hard-bounded reads (queues) gets
+%% a window wider than the worst case it can legitimately need. Otherwise a
+%% loaded VM kills it as check_timeout before it can say what it observed.
+run(Name, Required, Fun, TimeoutMs) ->
+    {Ok, Detail} = bounded(Fun, TimeoutMs),
     #{name => Name, required => Required, ok => Ok, detail => Detail}.
 
-bounded(Fun) ->
+bounded(Fun, TimeoutMs) ->
     Parent = self(), Ref = make_ref(),
     {Pid, Monitor} = spawn_monitor(fun() ->
         Result = try Fun() catch _:_ -> {false, <<"check_failed">>} end,
@@ -59,7 +65,7 @@ bounded(Fun) ->
     receive
         {Ref, Result} -> erlang:demonitor(Monitor, [flush]), Result;
         {'DOWN', Monitor, process, Pid, _} -> {false, <<"check_failed">>}
-    after 150 ->
+    after TimeoutMs ->
         exit(Pid, kill),
         receive {'DOWN', Monitor, process, Pid, _} -> ok end,
         receive {Ref, _} -> ok after 0 -> ok end,

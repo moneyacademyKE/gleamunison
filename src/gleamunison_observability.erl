@@ -83,12 +83,8 @@ saturation() ->
 http_worker_count() ->
     case gleamunison_http:listener() of
         {ok, {Pid, _Socket}} ->
-            case try gleamunison_http:worker_count(Pid, 40) of
-                Count -> Count
-            catch
-                _:_ -> unknown
-            end of
-                N when is_integer(N) -> N;
+            case read_bounded(fun() -> gleamunison_http:worker_count(Pid, infinity) end, 40) of
+                {ok, N} when is_integer(N) -> N;
                 _ -> unknown
             end;
         none -> 0
@@ -98,14 +94,27 @@ mcp_active_count() ->
     case whereis(gleamunison_mcp_session) of
         undefined -> 0;
         Pid ->
-            case try sys:get_state(Pid, 40) of
-                State -> State
-            catch
-                _:_ -> unknown
-            end of
-                #{active := N} when is_integer(N) -> N;
+            case read_bounded(fun() -> sys:get_state(Pid) end, 40) of
+                {ok, #{active := N}} when is_integer(N) -> N;
                 _ -> unknown
             end
+    end.
+
+%% A read that cannot outlive its deadline. sys:get_state/2's timeout does not
+%% bound the wait when the target is not an OTP process (a plain pid can hold
+%% it for hundreds of milliseconds), so the read runs in a monitored process
+%% and is killed at the deadline. A raised read is the same answer: unknown.
+read_bounded(Fun, TimeoutMs) ->
+    Parent = self(),
+    Ref = make_ref(),
+    {Pid, Mon} = spawn_monitor(fun() -> Parent ! {Ref, Fun()} end),
+    receive
+        {Ref, Value} -> erlang:demonitor(Mon, [flush]), {ok, Value};
+        {'DOWN', Mon, process, Pid, _} -> unknown
+    after TimeoutMs ->
+        exit(Pid, kill),
+        receive {'DOWN', Mon, process, Pid, _} -> ok after 0 -> ok end,
+        unknown
     end.
 
 ets_size(Name) ->
