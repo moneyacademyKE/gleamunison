@@ -2,6 +2,17 @@
 
 ---
 
+## What's New in v3.42.0 (2026-12-09)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Changed
+
+- **storage** — one StorageAdapter factory beside the type (bk-7b1e) (`6045b5f`)
+- **patch** — dependents asks the canonical definition_refs walker (bk-ee2e) (`3576339`)
+
 ## What's New in v3.41.0 (2026-12-09)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
