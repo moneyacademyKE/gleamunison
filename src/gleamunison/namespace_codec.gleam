@@ -98,3 +98,39 @@ pub fn parse_head(
     _ -> Error(Nil)
   }
 }
+
+/// The sync wire's chunk-key vocabulary. The emitter (`cli_sync`) and the
+/// importer (`namespace`) both ask here, so a prefix cannot change on one
+/// side only.
+pub const pointer_prefix = "pointer:"
+
+pub const chunk_prefix = "chunk:"
+
+/// The pointer cell's key. Its body is the branch name, not a ref: the
+/// pointer ref is derivable from the name.
+pub fn pointer_key(branch: String) -> String {
+  pointer_prefix <> branch
+}
+
+pub fn chunk_key(hex: String) -> String {
+  chunk_prefix <> hex
+}
+
+pub fn is_pointer_key(key: String) -> Bool {
+  string.starts_with(key, pointer_prefix)
+}
+
+pub fn is_chunk_key(key: String) -> Bool {
+  string.starts_with(key, chunk_prefix)
+}
+
+/// The branch name inside a pointer key. The offset is the prefix's
+/// grapheme length, the unit `string.drop_start` counts, so the number
+/// cannot drift from the literal and a multi-byte prefix would still work.
+pub fn pointer_body(key: String) -> String {
+  string.drop_start(key, string.length(pointer_prefix))
+}
+
+pub fn chunk_body(key: String) -> String {
+  string.drop_start(key, string.length(chunk_prefix))
+}

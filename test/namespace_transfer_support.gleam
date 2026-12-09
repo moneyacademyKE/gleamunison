@@ -17,6 +17,12 @@ import gleamunison/storage
 /// and consumer are now independent: `import_branch` verifies what this
 /// builds, so a drift in the wire format fails a test instead of two
 /// functions in the same module drifting together.
+///
+/// The chunk-key prefixes below are spelled literally ON PURPOSE and must
+/// not be switched to `namespace_codec.pointer_key`/`chunk_key`. This module
+/// is the independent oracle for that vocabulary: pointing it at the same
+/// owner the importer uses would let a wrong `pointer_key` agree with itself
+/// and pass every test.
 pub fn export_chunks(
   adapter: storage.StorageAdapter,
   branch: String,

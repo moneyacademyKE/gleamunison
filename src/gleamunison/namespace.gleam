@@ -302,21 +302,21 @@ pub fn import_branch(
     |> result.map(fn(_) { Nil }),
   )
   let pointers =
-    list.filter(chunks, fn(p) { string.starts_with(p.0, "pointer:") })
+    list.filter(chunks, fn(p) { namespace_codec.is_pointer_key(p.0) })
   use _ <- result.try(case list.length(pointers) <= 1 {
     True -> Ok(Nil)
     False -> Error("import accepts one branch pointer at a time")
   })
   let content =
-    list.filter(chunks, fn(p) { !string.starts_with(p.0, "pointer:") })
+    list.filter(chunks, fn(p) { !namespace_codec.is_pointer_key(p.0) })
   list.fold(list.append(content, pointers), Ok(Nil), fn(acc, pair) {
     case acc {
       Error(e) -> Error(e)
       Ok(_) -> {
         let #(key, bytes) = pair
-        use ref <- result.try(case string.starts_with(key, "pointer:") {
-          True -> Ok(branch_pointer_ref(string.drop_start(key, 8)))
-          False -> parse_ref_hex(string.drop_start(key, 6))
+        use ref <- result.try(case namespace_codec.is_pointer_key(key) {
+          True -> Ok(branch_pointer_ref(namespace_codec.pointer_body(key)))
+          False -> parse_ref_hex(namespace_codec.chunk_body(key))
         })
         adapter.insert(ref, bytes)
         |> result.map_error(storage.describe_error)
@@ -327,24 +327,28 @@ pub fn import_branch(
 
 fn verify_chunk(pair: #(String, BitArray)) -> Result(Nil, String) {
   let #(key, bytes) = pair
-  case string.starts_with(key, "pointer:") {
+  case namespace_codec.is_pointer_key(key) {
     True -> {
-      let branch = string.drop_start(key, 8)
+      let branch = namespace_codec.pointer_body(key)
       case namespace_codec.parse_head(bytes) {
         Ok(#(name, seq, _, _)) if name == branch && seq > 0 -> Ok(Nil)
         _ -> Error("pointer branch identity mismatch or invalid head")
       }
     }
-    False -> {
-      let expected = string.drop_start(key, 6)
-      case
-        string.starts_with(key, "chunk:")
-        && ref_hex(Ref(hash_bytes(bytes))) == expected
-      {
-        True -> Ok(Nil)
-        False -> Error("chunk hash mismatch: " <> expected)
+    False ->
+      case namespace_codec.is_chunk_key(key) {
+        // A key of neither kind is refused, not stripped: mis-stripping
+        // would derive a garbage ref and report a hash mismatch for a
+        // chunk that is fine.
+        False -> Error("unknown chunk key: " <> key)
+        True -> {
+          let expected = namespace_codec.chunk_body(key)
+          case ref_hex(Ref(hash_bytes(bytes))) == expected {
+            True -> Ok(Nil)
+            False -> Error("chunk hash mismatch: " <> expected)
+          }
+        }
       }
-    }
   }
 }
 

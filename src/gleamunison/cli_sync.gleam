@@ -13,6 +13,7 @@ import gleamunison/cli_store
 import gleamunison/codebase
 import gleamunison/identity
 import gleamunison/namespace
+import gleamunison/namespace_codec
 import gleamunison/storage
 import gleamunison/store_log
 import gleamunison/sync
@@ -154,14 +155,14 @@ fn fetch_branch_chunks(
                       },
                     ])
                   fetch_branch_chunks(peer, branch, next, [
-                    #("pointer:" <> branch, bytes),
-                    #("chunk:" <> self_hex, bytes),
+                    #(namespace_codec.pointer_key(branch), bytes),
+                    #(namespace_codec.chunk_key(self_hex), bytes),
                     ..acc
                   ])
                 }
                 False ->
                   fetch_branch_chunks(peer, branch, rest, [
-                    #("chunk:" <> hex, bytes),
+                    #(namespace_codec.chunk_key(hex), bytes),
                     ..acc
                   ])
               }

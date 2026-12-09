@@ -1,6 +1,7 @@
 import gleam/list
 import gleamunison/identity.{type DefinitionRef, Ref, hash_bytes}
 import gleamunison/namespace
+import gleamunison/namespace_codec
 import gleamunison/storage
 import gleeunit/should
 
@@ -142,4 +143,39 @@ pub fn merge_agreeing_sides_ok_test() {
   let a = namespace.empty() |> namespace.set("x", ref_tag("same"))
   let b = namespace.empty() |> namespace.set("x", ref_tag("same"))
   let assert Ok(_) = namespace.merge(a, b)
+}
+
+pub fn chunk_key_vocabulary_round_trips_test() {
+  // A non-ASCII branch name is the case a naked byte offset would break if
+  // the prefix ever became multi-byte: the body offset is derived from the
+  // prefix, so it holds for any body.
+  let branch = "béta/ñ"
+  namespace_codec.pointer_key(branch)
+  |> namespace_codec.is_pointer_key
+  |> should.equal(True)
+  namespace_codec.pointer_key(branch)
+  |> namespace_codec.pointer_body
+  |> should.equal(branch)
+  namespace_codec.chunk_key("ab12")
+  |> namespace_codec.is_chunk_key
+  |> should.equal(True)
+  namespace_codec.chunk_key("ab12")
+  |> namespace_codec.chunk_body
+  |> should.equal("ab12")
+  // The two kinds do not confuse each other.
+  namespace_codec.chunk_key("ab12")
+  |> namespace_codec.is_pointer_key
+  |> should.equal(False)
+  namespace_codec.pointer_key("main")
+  |> namespace_codec.is_chunk_key
+  |> should.equal(False)
+}
+
+pub fn import_refuses_an_unknown_chunk_key_test() {
+  // A key of neither kind must be refused outright, not length-stripped
+  // into a garbage ref that reports a hash mismatch for a fine chunk.
+  let store = storage.inmemory()
+  let assert Error(e) =
+    namespace.import_branch(store, [#("bogus:whatever", <<1, 2, 3>>)])
+  e |> should.equal("unknown chunk key: bogus:whatever")
 }
