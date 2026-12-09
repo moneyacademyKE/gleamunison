@@ -2,6 +2,26 @@
 
 ---
 
+## What's New in v3.38.0 (2026-12-09)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Fixed
+
+- **readiness** — bound the counter reads and give queues its own window (`887733f`)
+
+### Changed
+
+- **manifest** — drop pub from ref_of, keeping the one-caller helper (bk-6d07) (`5a4c51b`)
+- **branch-scope** — report a vanished pointer instead of aborting the scan (bk-d13a) (`d226177`)
+- **auth** — delete the never-read sync_token_present field (bk-d294) (`861f2ee`)
+
+### Documentation
+
+- **mcp-session** — record why from_store stays public (bk-54c2) (`90adc4a`)
+
 ## What's New in v3.37.0 (2026-12-09)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
