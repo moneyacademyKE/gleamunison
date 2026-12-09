@@ -2,6 +2,7 @@ import gleam/dict
 import gleam/dynamic.{type Dynamic}
 import gleam/string
 import gleamunison/cli_replay
+import gleamunison/cli_result
 import gleamunison/dynamic_ffi.{to_dynamic}
 import gleamunison/effects.{type HandlerFrame, type OpHandler, HandlerFrame}
 import gleamunison/repl_eval
@@ -79,11 +80,17 @@ pub fn replay_with_tampered_ability_key_fails_loudly_test() {
 
 /// A missing tape reaches the user as a sentence, not a FileError dump:
 /// the CLI boundary renders simplifile.describe_error, never Enoent(.
+/// It is unresolvable, not a refusal: the named tape is absent.
 pub fn missing_tape_reads_as_a_sentence_test() {
   cli_replay.replay_from_file(
     "subject.lisp",
     "main",
     "/tmp/gleamunison-no-such-tape.json",
   )
-  |> should.equal(Error("replay: cannot read tape: No such file or directory"))
+  |> should.equal(
+    Error(#(
+      cli_result.unresolvable,
+      "replay: cannot read tape: No such file or directory",
+    )),
+  )
 }

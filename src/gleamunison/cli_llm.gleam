@@ -7,6 +7,7 @@
 import gleam/bit_array
 import gleam/int
 import gleam/result
+import gleamunison/cli_result
 import gleamunison/dynamic_ffi.{from_dynamic, to_dynamic}
 import gleamunison/env
 import gleamunison/json
@@ -22,23 +23,28 @@ pub type EnvLookup =
   fn(String) -> Result(String, Nil)
 
 /// The process boundary must not guess success from the rendered text.
-pub fn command_result(args: List(String)) -> Result(String, String) {
+pub fn command_result(args: List(String)) -> Result(String, #(Int, String)) {
   command_result_with_env(args, env.get)
 }
 
 fn command_result_with_env(
   args: List(String),
   env: EnvLookup,
-) -> Result(String, String) {
+) -> Result(String, #(Int, String)) {
   use #(provider, prompt) <- result.try(parse_args(args, env))
-  use cfg <- result.try(resolve_config(provider, env))
+  // A missing key or an unreadable config named something absent: that is
+  // unresolvable, not a declined request.
+  use cfg <- result.try(
+    resolve_config(provider, env)
+    |> result.map_error(fn(err) { #(cli_result.unresolvable, err) }),
+  )
   command_with_handler_cfg(cfg, prompt)
 }
 
 fn command_with_handler_cfg(
   cfg: ProviderConfig,
   prompt: String,
-) -> Result(String, String) {
+) -> Result(String, #(Int, String)) {
   let handler =
     llm_middleware.retry_handler(
       llm.provider_handler(cfg),
@@ -49,25 +55,30 @@ fn command_with_handler_cfg(
   let result: Result(BitArray, BitArray) =
     from_dynamic(handler([arg], fn(d) { d }))
   let completion = case result {
-    Error(e) -> Error("llm: " <> json.error_text(e))
-    Ok(bin) -> llm_wire.decode_completion(bin)
+    Error(e) -> Error(#(cli_result.unresolvable, "llm: " <> json.error_text(e)))
+    Ok(bin) ->
+      llm_wire.decode_completion(bin)
+      |> result.map_error(fn(err) { #(cli_result.unresolvable, err) })
   }
-  completion |> result.map(fn(c) { format_result(Ok(c)) })
+  case completion {
+    Error(coded) -> Error(coded)
+    Ok(c) -> Ok(format_result(Ok(c)))
+  }
 }
 
 fn parse_args(
   args: List(String),
   env: EnvLookup,
-) -> Result(#(Provider, String), String) {
+) -> Result(#(Provider, String), #(Int, String)) {
   case args {
-    [] -> Error(usage())
+    [] -> Error(#(cli_result.refused, usage()))
     [prompt] -> Ok(#(default_provider(env), prompt))
     [flag, prompt] ->
       case provider_flag(flag) {
         Ok(p) -> Ok(#(p, prompt))
-        Error(_) -> Error(usage())
+        Error(_) -> Error(#(cli_result.refused, usage()))
       }
-    _ -> Error(usage())
+    _ -> Error(#(cli_result.refused, usage()))
   }
 }
 

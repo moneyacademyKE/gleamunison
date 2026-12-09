@@ -19,39 +19,54 @@ import gleamunison/identity
 import gleamunison/storage.{type StorageAdapter}
 import gleamunison/trust
 
-pub fn command(args: List(String)) -> Result(Nil, String) {
+pub fn command(args: List(String)) -> Result(Nil, #(Int, String)) {
   case args {
     [hash] -> run(hash)
     ["attest", hash, "io", ..note] -> attest(hash, string.join(note, " "))
     _ ->
-      Error(
+      Error(#(
+        cli_result.refused,
         "usage: gleam run -- evidence <content-hash>\n"
-        <> "       gleam run -- evidence attest <content-hash> io <note...>\n"
-        <> "\n"
-        <> "The hash is the content hash (the `hash:` line from `view`),\n"
-        <> "not the name ref (the `ref:` line). Evidence attaches to the\n"
-        <> "elaborated term, so a name ref will be refused by publish.",
-      )
+          <> "       gleam run -- evidence attest <content-hash> io <note...>\n"
+          <> "\n"
+          <> "The hash is the content hash (the `hash:` line from `view`),\n"
+          <> "not the name ref (the `ref:` line). Evidence attaches to the\n"
+          <> "elaborated term, so a name ref will be refused by publish.",
+      ))
   }
 }
 
-fn attest(hash: String, note: String) -> Result(Nil, String) {
+fn attest(hash: String, note: String) -> Result(Nil, #(Int, String)) {
   case note {
-    "" -> Error("evidence attest: a note is required — say what you observed")
+    "" ->
+      Error(#(
+        cli_result.refused,
+        "evidence attest: a note is required — say what you observed",
+      ))
     _ -> {
       // The subject is a content hash. `zzz` used to be accepted and attested
       // to, producing a record that can never cover anything: a typo that
       // reports success is worse than a typo that stops.
       use _ <- result.try(
         identity.parse_ref_hex(hash)
-        |> result.replace_error(
-          "evidence attest: '"
-          <> hash
-          <> "' is not a content hash (expected 64 hex digits)",
-        ),
+        |> result.map_error(fn(_) {
+          #(
+            cli_result.refused,
+            "evidence attest: '"
+              <> hash
+              <> "' is not a content hash (expected 64 hex digits)",
+          )
+        }),
       )
-      use signer <- result.try(evidence.production_signer())
-      use context <- result.try(cli_lifecycle.resolve_context(None))
+      // No signing key or no readable store: something is absent.
+      use signer <- result.try(
+        evidence.production_signer()
+        |> result.map_error(fn(err) { #(cli_result.unresolvable, err) }),
+      )
+      use context <- result.try(
+        cli_lifecycle.resolve_context(None)
+        |> result.map_error(fn(err) { #(cli_result.unresolvable, err) }),
+      )
       let store_path = cli_lifecycle.store_path(context)
       use output <- result.try(
         cli_store.with_dets(store_path, fn(adapter) {
@@ -70,26 +85,33 @@ fn attest(hash: String, note: String) -> Result(Nil, String) {
           |> result.map_error(fn(e) {
             "evidence attest: " <> evidence.describe_attach_error(e)
           })
-        }),
+        })
+        |> result.map_error(fn(err) { #(cli_result.unresolvable, err) }),
       )
-      cli_result.success(output)
+      cli_result.success_coded(output)
     }
   }
 }
 
-fn run(hash: String) -> Result(Nil, String) {
+fn run(hash: String) -> Result(Nil, #(Int, String)) {
   // Same rule as attest: a subject is a content hash. Asking for the evidence
   // on `zzz` reported a record and exited 0, so a mistyped lookup looked like
   // an answered question.
   use _ <- result.try(
     identity.parse_ref_hex(hash)
-    |> result.replace_error(
-      "evidence: '"
-      <> hash
-      <> "' is not a content hash (expected 64 hex digits)",
-    ),
+    |> result.map_error(fn(_) {
+      #(
+        cli_result.refused,
+        "evidence: '"
+          <> hash
+          <> "' is not a content hash (expected 64 hex digits)",
+      )
+    }),
   )
-  use context <- result.try(cli_lifecycle.resolve_context(None))
+  use context <- result.try(
+    cli_lifecycle.resolve_context(None)
+    |> result.map_error(fn(err) { #(cli_result.unresolvable, err) }),
+  )
   let store_path = cli_lifecycle.store_path(context)
   use output <- result.try(
     cli_store.with_dets(store_path, fn(adapter) {
@@ -99,9 +121,10 @@ fn run(hash: String) -> Result(Nil, String) {
         // report names that rather than implying the records were checked.
         Error(_) -> Ok(report_with_policy(adapter, hash, trust.FixturesOnly))
       }
-    }),
+    })
+    |> result.map_error(fn(err) { #(cli_result.unresolvable, err) }),
   )
-  cli_result.success(output)
+  cli_result.success_coded(output)
 }
 
 /// A plain-text attestation report for a subject hash. Tampered chunks are

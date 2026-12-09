@@ -22,15 +22,21 @@ fn ffi_rescue(f: fn() -> a) -> Result(a, String)
 @external(erlang, "gleamunison_repl_ffi", "eval_module_bare")
 fn eval_module_bare(mod_name: String) -> Result(String, String)
 
-pub fn command(args: List(String)) -> Result(Nil, String) {
+pub fn command(args: List(String)) -> Result(Nil, #(Int, String)) {
   case args {
     [path, name, tape_path] ->
       case replay_from_file(path, name, tape_path) {
         Ok(val) ->
-          cli_result.success("replay verified: " <> name <> " = " <> val)
-        Error(err) -> Error("replay failed: " <> err)
+          cli_result.success_coded("replay verified: " <> name <> " = " <> val)
+        // The code comes from the site that knew which failure this was; the
+        // sentence keeps its existing "replay failed: " prefix.
+        Error(#(code, message)) -> Error(#(code, "replay failed: " <> message))
       }
-    _ -> Error("usage: gleam run -- replay <file.lisp> <def-name> <tape.json>")
+    _ ->
+      Error(#(
+        cli_result.refused,
+        "usage: gleam run -- replay <file.lisp> <def-name> <tape.json>",
+      ))
   }
 }
 
@@ -40,24 +46,40 @@ pub fn replay_from_file(
   path: String,
   name: String,
   tape_path: String,
-) -> Result(String, String) {
+) -> Result(String, #(Int, String)) {
   use tape_text <- result.try(case simplifile.read(tape_path) {
     Ok(t) -> Ok(t)
     Error(e) ->
-      Error("replay: cannot read tape: " <> simplifile.describe_error(e))
+      Error(#(
+        cli_result.unresolvable,
+        "replay: cannot read tape: " <> simplifile.describe_error(e),
+      ))
   })
-  use tape <- result.try(transcript_json.from_json(tape_text))
+  // The tape was read: a malformed one is understood and declined.
+  use tape <- result.try(
+    transcript_json.from_json(tape_text)
+    |> result.map_error(fn(err) { #(cli_result.refused, err) }),
+  )
   case transcript.is_replayable(tape) {
-    False -> Error("replay: tape is audit-only (no raw values recorded)")
+    False ->
+      Error(#(
+        cli_result.refused,
+        "replay: tape is audit-only (no raw values recorded)",
+      ))
     True -> {
-      use mod_name <- result.try(load_and_compile(path, name))
+      use mod_name <- result.try(
+        load_and_compile(path, name)
+        |> result.map_error(fn(err) { #(cli_result.unresolvable, err) }),
+      )
       case
         ffi_rescue(fn() {
           transcript.run_with_playback(tape, fn() { eval_module_bare(mod_name) })
         })
       {
-        Error(reason) -> Error("replay diverged from tape: " <> reason)
-        Ok(Error(err)) -> Error("replay runtime error: " <> err)
+        Error(reason) ->
+          Error(#(cli_result.refused, "replay diverged from tape: " <> reason))
+        Ok(Error(err)) ->
+          Error(#(cli_result.refused, "replay runtime error: " <> err))
         Ok(Ok(val)) -> Ok(val)
       }
     }

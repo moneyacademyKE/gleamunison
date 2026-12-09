@@ -48,25 +48,31 @@ pub fn run(args: List(String)) -> Nil {
   setup_stdio()
   case args {
     [] -> print_help()
-    ["llm", ..rest] -> cli_result.print(cli_llm.command_result(rest))
+    ["llm", ..rest] -> cli_result.print_coded(cli_llm.command_result(rest))
+    // A file that will not read is absent; a missing argument is a refusal.
     ["datalog", path] ->
       case cli_datalog.run(path) {
         Ok(out) -> io.println(out)
-        Error(err) -> cli_result.fail("ERROR: " <> err)
+        Error(err) ->
+          cli_result.fail_with_code(cli_result.unresolvable, "ERROR: " <> err)
       }
-    ["datalog"] -> cli_result.fail("usage: gleam run -- datalog <file.lisp>")
-    ["mcp", ..rest] -> cli_result.finish(cli_mcp.command(rest))
-    ["find", ..rest] -> cli_result.finish(cli_find.command(rest))
-    ["fmt", ..rest] -> cli_result.finish(cli_fmt.run(rest))
+    ["datalog"] ->
+      cli_result.fail_with_code(
+        cli_result.refused,
+        "usage: gleam run -- datalog <file.lisp>",
+      )
+    ["mcp", ..rest] -> cli_result.finish_coded(cli_mcp.command(rest))
+    ["find", ..rest] -> cli_result.finish_coded(cli_find.command(rest))
+    ["fmt", ..rest] -> cli_result.finish_coded(cli_fmt.run(rest))
     ["run", ..rest] -> cli_run.command(rest)
-    ["replay", ..rest] -> cli_result.finish(cli_replay.command(rest))
+    ["replay", ..rest] -> cli_result.finish_coded(cli_replay.command(rest))
     ["tape-to-test", ..rest] -> cli_tape_to_test.command(rest)
     ["test", ..rest] -> cli_test.command(rest)
     ["publish", ..rest] -> cli_publish.command(rest)
     ["unpublish", ..rest] -> cli_unpublish.command(rest)
     ["fsck", ..rest] -> cli_fsck.command(rest)
     ["purge", ..rest] -> cli_purge.command(rest)
-    ["evidence", ..rest] -> cli_result.finish(cli_evidence.command(rest))
+    ["evidence", ..rest] -> cli_result.finish_coded(cli_evidence.command(rest))
     ["lsp", ..rest] -> cli_lsp.command(rest)
     ["log", ..rest] -> cli_log.command(rest)
     ["sync", ..rest] -> cli_result.finish_coded(cli_sync.command(rest))
