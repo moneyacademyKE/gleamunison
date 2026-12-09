@@ -1,5 +1,5 @@
 -module(gleamunison_lsp_stdio).
--export([init/0, write/1, read_headers/1, read_body/1]).
+-export([init/0, write/1, read_headers/1, read_body/2]).
 
 init() ->
     ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
@@ -23,8 +23,11 @@ headers(Left, Acc) ->
         _ -> {error, nil}
     end.
 
-read_body(0) -> {ok, <<>>};
-read_body(N) when is_integer(N), N > 0, N =< 1048576 ->
+%% The body ceiling is a parameter, not a literal here: lsp_frame.max_body_bytes
+%% owns the policy and passes it across this boundary. A second copy of the
+%% number here could only ever disagree with the owner.
+read_body(0, _) -> {ok, <<>>};
+read_body(N, Limit) when is_integer(N), N > 0, is_integer(Limit), Limit > 0, N =< Limit ->
     case io:request(standard_io, {get_chars, latin1, '', N}) of
         Bin when is_binary(Bin), byte_size(Bin) =:= N ->
             case unicode:characters_to_binary(Bin, utf8, utf8) of
@@ -33,4 +36,4 @@ read_body(N) when is_integer(N), N > 0, N =< 1048576 ->
             end;
         _ -> {error, nil}
     end;
-read_body(_) -> {error, nil}.
+read_body(_, _) -> {error, nil}.

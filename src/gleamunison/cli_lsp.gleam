@@ -14,7 +14,7 @@ fn stdio_binary_mode() -> Nil
 fn read_headers(limit: Int) -> Result(String, Nil)
 
 @external(erlang, "gleamunison_lsp_stdio", "read_body")
-fn stdio_read_bytes(n: Int) -> Result(String, Nil)
+fn stdio_read_bytes(n: Int, limit: Int) -> Result(String, Nil)
 
 @external(erlang, "gleamunison_lsp_stdio", "write")
 fn stdio_write(s: String) -> Nil
@@ -44,5 +44,5 @@ fn serve(state: lsp_types.State) -> Nil {
 fn read_message() -> Result(String, Nil) {
   use headers <- result.try(read_headers(lsp_frame.max_header_bytes))
   use length <- result.try(lsp_frame.content_length(headers))
-  stdio_read_bytes(length)
+  stdio_read_bytes(length, lsp_frame.max_body_bytes)
 }

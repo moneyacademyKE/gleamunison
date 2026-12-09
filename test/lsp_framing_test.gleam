@@ -1,3 +1,4 @@
+import gleam/int
 import gleam/string
 import gleamunison/lsp
 import gleamunison/lsp_frame
@@ -22,7 +23,10 @@ pub fn header_and_body_lengths_are_bounded_test() {
     "X: " <> string.repeat("x", 8192) <> "\r\nContent-Length: 1",
   )
   |> should.be_error
-  lsp_frame.content_length("Content-Length: 1048577") |> should.be_error
+  lsp_frame.content_length(
+    "Content-Length: " <> int.to_string(lsp_frame.max_body_bytes + 1),
+  )
+  |> should.be_error
 }
 
 pub fn lower_case_header_and_zero_length_remain_valid_test() {
