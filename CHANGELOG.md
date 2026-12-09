@@ -2,6 +2,17 @@
 
 ---
 
+## What's New in v3.37.0 (2026-12-09)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Changed
+
+- **name_snapshot** — one owner for the names->pairs fold (bk-0a6f) (`abf975a`)
+- **lsp** — one owner for the body ceiling (bk-2470) (`0b757e5`)
+
 ## What's New in v3.36.0 (2026-12-09)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
