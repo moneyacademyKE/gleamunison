@@ -18,12 +18,23 @@ pub fn read(
   Ok(from_namespace(ns))
 }
 
+/// Every name bound in this namespace with the ref it binds, in the sorted
+/// order `namespace.names/1` produces.
+///
+/// The `let assert` is the invariant: a name from `namespace.names(ns)` is
+/// always a key of `ns`, so the lookup cannot miss. This is the one place
+/// that assumption is written down, so a change to `names/1` or `get/2` has
+/// exactly one site to fix instead of two latent crashes.
+pub fn pairs(ns: namespace.Namespace) -> List(#(String, DefinitionRef)) {
+  list.map(namespace.names(ns), fn(name) {
+    let assert Ok(ref) = namespace.get(ns, name)
+    #(name, ref)
+  })
+}
+
 pub fn from_namespace(ns: namespace.Namespace) -> Bindings {
   dict.from_list(
-    list.map(namespace.names(ns), fn(name) {
-      let assert Ok(content) = namespace.get(ns, name)
-      #(identity.name_ref(name), content)
-    }),
+    list.map(pairs(ns), fn(pair) { #(identity.name_ref(pair.0), pair.1) }),
   )
 }
 

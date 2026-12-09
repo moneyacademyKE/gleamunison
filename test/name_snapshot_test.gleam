@@ -7,8 +7,10 @@
 //// store, so a drift between the two would be silent without this pin.
 
 import gleam/dict
+import gleam/list
 import gleamunison/identity.{type DefinitionRef, Ref, hash_bytes}
 import gleamunison/name_snapshot
+import gleamunison/namespace
 import gleeunit/should
 
 fn ref(byte: Int) -> DefinitionRef {
@@ -25,4 +27,18 @@ pub fn bound_dep_resolves_to_its_content_ref_test() {
 pub fn unbound_dep_resolves_to_itself_test() {
   let content = ref(3)
   name_snapshot.resolve(dict.new(), content) |> should.equal(content)
+}
+
+/// `pairs` is the one owner of the names -> bindings walk, so it carries a
+/// direct contract instead of being covered only through `from_namespace`:
+/// the order `namespace.names/1` produces, and each name paired with
+/// exactly the ref it binds.
+pub fn pairs_follow_names_order_and_round_trip_test() {
+  let ns =
+    namespace.empty()
+    |> namespace.set("b", ref(2))
+    |> namespace.set("a", ref(1))
+  let pairs = name_snapshot.pairs(ns)
+  list.map(pairs, fn(pair) { pair.0 }) |> should.equal(namespace.names(ns))
+  pairs |> should.equal([#("a", ref(1)), #("b", ref(2))])
 }

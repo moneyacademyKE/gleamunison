@@ -130,10 +130,8 @@ pub fn load(
   let selection = Selection(adapter, branch, names)
   let cb = codebase.with_adapter(adapter)
   use entries <- result.try(
-    list.try_map(namespace.names(ns), fn(name) {
-      // `name` comes from this same ns, so the binding cannot miss: the
-      // invariant name_snapshot.from_namespace already asserts.
-      let assert Ok(ref) = namespace.get(ns, name)
+    list.try_map(name_snapshot.pairs(ns), fn(pair) {
+      let #(name, ref) = pair
       use definition <- result.try(
         codebase.get(cb, ref)
         |> result.map_error(fn(error) {
