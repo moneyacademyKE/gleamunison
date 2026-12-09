@@ -2,6 +2,18 @@
 
 ---
 
+## What's New in v3.40.0 (2026-12-09)
+
+Shipped by `scripts/ship_release.clj` after every gate below passed.
+The changelog is generated from the commits in this release, so it
+cannot claim work that is not in the tree.
+
+### Changed
+
+- **cli** — delete the now-unreachable plain failure tier (bk-d477) (`96b272c`)
+- **ffi** — one module_atom/1 owns the module-name coercion (bk-bdca) (`20e22b8`)
+- **cli** — put six commands on the coded failure boundary (bk-d477) (`e7d6cbf`)
+
 ## What's New in v3.39.0 (2026-12-09)
 
 Shipped by `scripts/ship_release.clj` after every gate below passed.
