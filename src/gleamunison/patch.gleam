@@ -14,6 +14,7 @@ import gleam/list
 import gleam/string
 import gleamunison/ast
 import gleamunison/codebase
+import gleamunison/definition_refs
 import gleamunison/identity.{
   type DefinitionRef, type Hash, Ref, hash_bytes, ref_hex,
 }
@@ -61,7 +62,9 @@ pub fn dependents(
   target: DefinitionRef,
 ) -> List(DefinitionRef) {
   defs
-  |> list.filter(fn(pair) { references_ref(pair.1, target) })
+  |> list.filter(fn(pair) {
+    list.contains(definition_refs.refs_of_definition(pair.1), target)
+  })
   |> list.map(fn(pair) { pair.0 })
 }
 
@@ -142,42 +145,5 @@ pub fn rewrite_term(p: Patch, term: ast.Term) -> ast.Term {
       ast.Use(binder, rewrite_term(p, call), rewrite_term(p, body))
     ast.Located(inner, span) -> ast.Located(rewrite_term(p, inner), span)
     _ -> term
-  }
-}
-
-fn references_ref(def: ast.Definition, target: DefinitionRef) -> Bool {
-  case def {
-    ast.TermDef(term, _) -> term_references_probe(term, target)
-    _ -> False
-  }
-}
-
-/// Walk a term once, reporting whether `target` appears anywhere in it.
-/// A probe, not a rewrite: same shape as rewrite_term so they never drift.
-fn term_references_probe(term: ast.Term, target: DefinitionRef) -> Bool {
-  case term {
-    ast.RefTo(ref) -> ref == target
-    ast.Apply(f, arg) ->
-      term_references_probe(f, target) || term_references_probe(arg, target)
-    ast.Lambda(_, body) -> term_references_probe(body, target)
-    ast.Let(_, value, body) ->
-      term_references_probe(value, target)
-      || term_references_probe(body, target)
-    ast.List(items) -> list.any(items, term_references_probe(_, target))
-    ast.Match(scrutinee, cases) ->
-      term_references_probe(scrutinee, target)
-      || list.any(cases, fn(c) { term_references_probe(c.body, target) })
-    ast.Do(ability, _, args) ->
-      ability == target || list.any(args, term_references_probe(_, target))
-    ast.Handle(computation, handler, ability) ->
-      ability == target
-      || term_references_probe(computation, target)
-      || term_references_probe(handler, target)
-    ast.Construct(ctor_ref, args) ->
-      ctor_ref == target || list.any(args, term_references_probe(_, target))
-    ast.Use(_, call, body) ->
-      term_references_probe(call, target) || term_references_probe(body, target)
-    ast.Located(inner, _) -> term_references_probe(inner, target)
-    _ -> False
   }
 }

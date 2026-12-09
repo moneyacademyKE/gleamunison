@@ -1,4 +1,5 @@
 import gleam/list
+import gleam/option
 import gleam/string
 import gleamunison/ast
 import gleamunison/codebase
@@ -96,4 +97,47 @@ pub fn patch_hash_is_content_addressed_test() {
   let assert True = patch.hash_of(p1) == patch.hash_of(p2)
   let assert False = patch.hash_of(p1) == patch.hash_of(p3)
   let assert True = string.length(hash_to_debug_string(patch.hash_of(p1))) == 64
+}
+
+/// A reference that appears only inside a match guard or a pattern is still
+/// a reference. The canonical walker descends into both; the partial probe
+/// that used to answer this question did not.
+pub fn dependents_finds_guard_and_pattern_references_test() {
+  let callee_def = int_def(7)
+  let callee_ref = Ref(codebase.hash_of_definition(callee_def))
+
+  let guarded =
+    ast.TermDef(
+      term: ast.Match(ast.LocalVarRef(identity.Local(0)), [
+        ast.Case(
+          pattern: ast.PatVar(identity.Local(1)),
+          guard: option.Some(ast.GuardTerm(ast.RefTo(callee_ref))),
+          body: ast.Int(1),
+        ),
+      ]),
+      typ: ast.Builtin(ast.IntType),
+    )
+
+  let patterned =
+    ast.TermDef(
+      term: ast.Match(ast.LocalVarRef(identity.Local(0)), [
+        ast.Case(
+          pattern: ast.PatConstructor(callee_ref, []),
+          guard: option.None,
+          body: ast.Int(2),
+        ),
+      ]),
+      typ: ast.Builtin(ast.IntType),
+    )
+
+  let guarded_ref = Ref(codebase.hash_of_definition(guarded))
+  let patterned_ref = Ref(codebase.hash_of_definition(patterned))
+  let defs = [
+    #(callee_ref, callee_def),
+    #(guarded_ref, guarded),
+    #(patterned_ref, patterned),
+  ]
+  let found = patch.dependents(defs, callee_ref)
+  let assert True = list.contains(found, guarded_ref)
+  let assert True = list.contains(found, patterned_ref)
 }
